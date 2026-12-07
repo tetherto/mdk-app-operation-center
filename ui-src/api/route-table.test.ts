@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -9,7 +10,6 @@ import { API_ROUTES, containerLayoutRoute, minerLogsRoute } from "./routes";
 
 const appRoot = fileURLToPath(new URL("../../", import.meta.url));
 const ERROR_CODE = /^ERR_[A-Z0-9_]+$/;
-const ERROR_TEXT = /^\d{3}: /;
 
 /** `/api/containers/:id/layout` matches `/api/containers/x/layout`. */
 const matches = (pattern: string, path: string): boolean =>
@@ -17,35 +17,6 @@ const matches = (pattern: string, path: string): boolean =>
 
 const pathParamsOf = (path: string): string[] =>
   [...path.matchAll(/:([a-z]+)/gi)].map((match) => match[1] ?? "");
-
-const META = { name: "@test/app", version: "1.2.3", description: "Test routes." };
-
-const manifestSchema = z.object({
-  name: z.string(),
-  version: z.string(),
-  description: z.string(),
-  routes: z.array(
-    z.object({
-      id: z.string(),
-      handler: z.string(),
-      safety: z.enum(["read-only", "write"]),
-      auth: z.literal(true).optional(),
-      stream: z.literal(true).optional(),
-      http: z.object({
-        method: z.enum(["GET", "POST"]),
-        path: z.string(),
-        parameters: z
-          .array(
-            z.object({ name: z.string(), in: z.enum(["path", "query"]), required: z.boolean() }),
-          )
-          .optional(),
-        requestBody: z.object({ required: z.literal(true) }).optional(),
-        responses: z.object({ 200: z.object({ content: z.record(z.string(), z.unknown()) }) }),
-      }),
-      errors: z.record(z.string(), z.string()).optional(),
-    }),
-  ),
-});
 
 describe("ROUTE_TABLE", () => {
   it("gives every route a unique id and method + path", () => {
@@ -88,16 +59,19 @@ describe("ROUTE_TABLE", () => {
       return (
         route.auth !== true ||
         route.body === undefined ||
-        route.errors?.ERR_COMMANDS_DISABLED === undefined
+        route.errors?.ERR_COMMANDS_DISABLED?.status !== 403
       );
     }).map((route) => route.id);
     expect(unguarded).toEqual([]);
   });
 
-  it("names every error code in SCREAMING_SNAKE with its status", () => {
+  it("names every error code in SCREAMING_SNAKE with an error status and a description", () => {
     const malformed = ROUTE_TABLE.flatMap((route) =>
       Object.entries(route.errors ?? {})
-        .filter(([code, text]) => !ERROR_CODE.test(code) || !ERROR_TEXT.test(text))
+        .filter(
+          ([code, { status, description }]) =>
+            !ERROR_CODE.test(code) || status < 400 || status > 599 || description === "",
+        )
         .map(([code]) => `${route.id} ${code}`),
     );
     expect(malformed).toEqual([]);
@@ -111,49 +85,87 @@ describe("ROUTE_TABLE", () => {
   });
 });
 
+const meta = { name: "op-centre-lite", version: "0.0.0", description: "test" };
+const manifest = toPluginManifest(meta);
+const routeById = (id: string) => {
+  const route = manifest.routes.find((entry) => entry.id === id);
+  if (route === undefined) throw new Error(`no route ${id}`);
+  return route;
+};
+
+/** A route's `http.responses`, failing the test when a response has no description. */
+const responsesOf = (id: string) =>
+  z
+    .object({ responses: z.record(z.string(), z.looseObject({ description: z.string() })) })
+    .parse(routeById(id).http).responses;
+
+// The validator `mdk validate app` runs on plugin/mdk-plugin.json.
+const load = createRequire(import.meta.url);
+const runtime: unknown = load("@tetherto/mdk-app-runtime");
+type Validation = { ok: boolean; errors: unknown[]; warnings: unknown[] };
+type Validate = (table: unknown, opts: { strict: boolean }) => Validation;
+const hasValidator = (value: unknown): value is { validateRouteTable: Validate } =>
+  typeof value === "object" &&
+  value !== null &&
+  "validateRouteTable" in value &&
+  typeof value.validateRouteTable === "function";
+if (!hasValidator(runtime)) throw new Error("the app runtime's validateRouteTable is missing");
+const { validateRouteTable } = runtime;
+
 describe("toPluginManifest", () => {
-  const manifest = manifestSchema.parse(toPluginManifest(META));
-
-  it("carries the package meta and one entry per route, in order", () => {
-    expect(manifest).toMatchObject(META);
-    expect(manifest.routes.map((route) => route.id)).toEqual(ROUTE_TABLE.map((route) => route.id));
+  it("passes MDK's route-table schema in strict mode with no warnings", () => {
+    expect(validateRouteTable(manifest, { strict: true })).toEqual({
+      ok: true,
+      errors: [],
+      warnings: [],
+    });
   });
 
-  it("writes handler paths, auth, stream and errors only where the route has them", () => {
-    for (const [index, entry] of manifest.routes.entries()) {
-      const route = ROUTE_TABLE[index];
-      if (route === undefined) throw new Error("route missing");
-      expect(entry.handler).toBe(`./controllers/${route.handler}.js`);
-      expect(entry.http).toMatchObject({ method: route.method, path: route.path });
-      expect("auth" in entry).toBe(route.auth === true);
-      expect("stream" in entry).toBe(route.stream === true);
-      expect(entry.errors).toEqual(route.errors);
-      expect("requestBody" in entry.http).toBe(route.body !== undefined);
+  it("stamps routeTableVersion so a schema finding fails validation", () => {
+    expect(manifest.routeTableVersion).toBe("1");
+  });
+
+  it("lists a route's error codes as an array", () => {
+    expect(routeById("op-centre-lite.miner-logs").errors).toEqual([
+      "ERR_MINER_NOT_FOUND",
+      "ERR_LOGS_UNSUPPORTED",
+      "ERR_LOGS_FAILED",
+    ]);
+  });
+
+  it("describes each error status with the codes that answer with it", () => {
+    expect(routeById("op-centre-lite.miner-logs").http).toMatchObject({
+      responses: {
+        404: { description: "ERR_MINER_NOT_FOUND: no miner with this id" },
+        501: {
+          description: "ERR_LOGS_UNSUPPORTED: this miner's worker has no `downloadLogs` command",
+        },
+        502: { description: "ERR_LOGS_FAILED: the worker did not produce the archive" },
+      },
+    });
+  });
+
+  it("joins codes that share a status into one description", () => {
+    const responses = responsesOf("op-centre-lite.history");
+    expect(Object.keys(responses)).toEqual(["200", "400"]);
+    expect(responses["400"]?.description.split("; ").map((line) => line.split(":")[0])).toEqual([
+      "ERR_HISTORY_WINDOW_INCOMPLETE",
+      "ERR_HISTORY_WINDOW_INVALID",
+      "ERR_HISTORY_WINDOW_TOO_LARGE",
+    ]);
+  });
+
+  it("gives a route without errors only its described 200 response", () => {
+    const route = routeById("op-centre-lite.config");
+    expect(route.errors).toBeUndefined();
+    expect(Object.keys(responsesOf("op-centre-lite.config"))).toEqual(["200"]);
+  });
+
+  it("describes the 200 response of every route, stream routes included", () => {
+    for (const { id } of ROUTE_TABLE) {
+      expect(responsesOf(id)["200"]?.description).toBe("OK");
     }
-  });
-
-  it("marks path parameters required and query parameters by their schema", () => {
-    const layout = manifest.routes.find((route) => route.id === "op-centre-lite.container-layout");
-    expect(layout?.http.parameters).toEqual([
-      expect.objectContaining({ name: "id", in: "path", required: true }),
-    ]);
-
-    const history = manifest.routes.find((route) => route.id === "op-centre-lite.history");
-    const query = history?.http.parameters ?? [];
-    expect(query.length).toBeGreaterThan(0);
-    expect(query.every((parameter) => parameter.in === "query")).toBe(true);
-
-    const config = manifest.routes.find((route) => route.id === "op-centre-lite.config");
-    expect(config?.http.parameters).toBeUndefined();
-  });
-
-  it("answers a stream route with its content type and a JSON route with a schema", () => {
-    const logs = manifest.routes.find((route) => route.id === "op-centre-lite.miner-logs");
-    expect(Object.keys(logs?.http.responses[200].content ?? {})).toEqual([
-      "application/octet-stream",
-    ]);
-    const config = manifest.routes.find((route) => route.id === "op-centre-lite.config");
-    expect(Object.keys(config?.http.responses[200].content ?? {})).toEqual(["application/json"]);
+    expect(ROUTE_TABLE.some((route) => route.stream === true)).toBe(true);
   });
 
   it("matches the committed plugin/mdk-plugin.json", () => {
@@ -161,10 +173,12 @@ describe("toPluginManifest", () => {
     const pkg = z
       .object({ name: z.string(), version: z.string() })
       .parse(JSON.parse(readFileSync(`${appRoot}package.json`, "utf8")));
-    const meta = z.object({ description: z.string() }).parse(committed);
+    const { description } = z.object({ description: z.string() }).parse(committed);
 
     expect(
-      JSON.parse(JSON.stringify(toPluginManifest({ ...pkg, description: meta.description }))),
+      JSON.parse(
+        JSON.stringify(toPluginManifest({ name: pkg.name, version: pkg.version, description })),
+      ),
     ).toEqual(committed);
   });
 });
