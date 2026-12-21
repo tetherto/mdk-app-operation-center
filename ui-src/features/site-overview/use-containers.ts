@@ -2,12 +2,13 @@ import { useMemo } from "react";
 
 import { useContainersQuery } from "../../api/use-containers-query";
 import { describeRequestError } from "../../lib/describe-request-error";
+import { type ErrorView, type LoadingView, VIEW_STATUS } from "../../lib/view-status";
 import { type ContainerCard, countMiners, toContainerCard } from "./container-card-shape";
 
 export type ContainersView =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; cards: ContainerCard[]; minerCount: number };
+  | LoadingView
+  | ErrorView
+  | { status: typeof VIEW_STATUS.READY; cards: ContainerCard[]; minerCount: number };
 
 /** Every container as a Site Overview card, refreshed every 30 seconds. */
 export const useContainers = (): ContainersView => {
@@ -25,7 +26,8 @@ export const useContainers = (): ContainersView => {
 
   // A failed background refetch keeps the last good cards; the error shows only
   // when there is nothing to show.
-  if (shaped !== undefined) return { status: "ready", ...shaped };
-  if (query.isError) return { status: "error", message: describeRequestError(query.error, url) };
-  return { status: "loading" };
+  if (shaped !== undefined) return { status: VIEW_STATUS.READY, ...shaped };
+  if (query.isError)
+    return { status: VIEW_STATUS.ERROR, message: describeRequestError(query.error, url) };
+  return { status: VIEW_STATUS.LOADING };
 };

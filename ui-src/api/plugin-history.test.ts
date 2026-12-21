@@ -6,10 +6,12 @@ import {
   HISTORY_DEFAULT_POINTS,
   HISTORY_INTERVALS,
   HISTORY_MAX_POINTS,
+  MINER_SORT_FIELDS,
   MINER_STATUSES,
   MINERS_DEFAULT_PAGE_SIZE,
   MINERS_MAX_PAGE_SIZE,
   POWER_MODES,
+  SORT_DIRECTIONS,
 } from "./contract";
 
 // The plugin is CommonJS and cannot import the TS contract, so it keeps its own
@@ -55,6 +57,8 @@ describe("plugin contract limits", () => {
       MINERS_MAX_PAGE_SIZE,
       POWER_MODES: [...POWER_MODES],
       MINER_STATUSES: [...MINER_STATUSES],
+      MINER_SORT_FIELDS: [...MINER_SORT_FIELDS],
+      SORT_DIRECTIONS: [...SORT_DIRECTIONS],
     });
   });
 

@@ -492,7 +492,20 @@ const cachedThings = (): Thing[] => [
   { id: "wm-2", last: { ts: 1, snap: minerSnap({}, { power_mode: "eco" }) } },
   { id: "wm-3", last: { ts: 1, snap: { success: false, stats: { status: "offline" } } } },
   { id: "am-1", last: {} },
-  { id: "meter-1", last: { ts: 1, snap: { stats: { status: "ok", power_w: 62_792 } } } },
+  // A meter's snap as mdk-core defines it and MDK's own reference power-meter
+  // workers emit it: power_w, tension_v and powermeter_specific, and no
+  // `status` — that field is the miner's mining state.
+  {
+    id: "meter-1",
+    last: {
+      ts: 1,
+      snap: {
+        success: true,
+        stats: { power_w: 62_792, tension_v: 415, powermeter_specific: {} },
+        config: {},
+      },
+    },
+  },
 ];
 
 describe("fleet reader, worker cache", () => {
@@ -521,6 +534,18 @@ describe("fleet reader, worker cache", () => {
     expect(minerSchema.parse(snapshot.miners.get("wm-3")).status).toBe("offline");
     expect(minerSchema.parse(snapshot.miners.get("am-1")).status).toBe("offline");
     expect(snapshot.meters.get("meter-1")).toEqual({ id: "meter-1", powerW: 62_792, online: true });
+  });
+
+  it("reads a meter whose snap has no status, but not one with no reading either", async () => {
+    const topology = createTopology(layout);
+    const things = cachedThings();
+    // Same meter, answering with nothing to read: no status and no power_w.
+    things[4] = { id: "meter-1", last: { ts: 1, snap: { success: true, stats: {}, config: {} } } };
+    const client = stubClient({ things });
+
+    const snapshot = await createFleet({ client, topology }).read();
+
+    expect(snapshot.meters.get("meter-1")).toEqual({ id: "meter-1", powerW: 0, online: false });
   });
 
   it("maps the cached statuses like the pulled ones", async () => {
@@ -1074,6 +1099,7 @@ describe("site meter", () => {
 
     const meters = powerMetersSchema.parse(powerMeters(topology, snapshot));
     expect(meters.siteMeterPowerW).toBe(80_000);
+    expect(meters.siteMeter).toEqual({ id: "dcs-1", powerW: 80_000, online: true });
     // The site meter is not a container's meter: no card of its own.
     expect(meters.meters.map((m) => m.id)).toEqual(["meter-1"]);
   });
@@ -1085,6 +1111,20 @@ describe("site meter", () => {
       things: [...cachedThings(), dcs({ status: "offline" })],
     });
     const snapshot = await createFleet({ client, topology }).read();
-    expect(powerMetersSchema.parse(powerMeters(topology, snapshot)).siteMeterPowerW).toBe(0);
+    const meters = powerMetersSchema.parse(powerMeters(topology, snapshot));
+    expect(meters.siteMeterPowerW).toBe(0);
+    // Reported as no reading, so the page shows "-" rather than 0 MW.
+    expect(meters.siteMeter).toEqual({ id: "dcs-1", powerW: 0, online: false });
+  });
+
+  it("reports no site meter when the layout names none", async () => {
+    const topology = createTopology(layout);
+    const snapshot = await createFleet({
+      client: stubClient(),
+      topology,
+      liveFallback: true,
+    }).read();
+
+    expect(powerMetersSchema.parse(powerMeters(topology, snapshot)).siteMeter).toBeNull();
   });
 });

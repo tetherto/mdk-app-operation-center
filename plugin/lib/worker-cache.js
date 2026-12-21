@@ -49,7 +49,14 @@ function replyFromThing(thing) {
   const snap = isMapping(last.snap) ? last.snap : null;
   if (snap === null || snap.success === false) return null;
   const stats = isMapping(snap.stats) ? snap.stats : {};
-  if (stats.status === undefined || stats.status === "offline") return null;
+  // `status` is the miner's mining state; a power meter's snap has none.
+  // mdk-core's meter snap is `{ power_w, tension_v, powermeter_specific }` —
+  // what MDK's own Schneider and SATEC reference Workers emit — so requiring
+  // `status` read every conformant meter as offline and left the site's
+  // consumption, and Site Efficiency with it, at zero. Absent `status`, a
+  // reading is what says the device answered.
+  if (stats.status === "offline") return null;
+  if (stats.status === undefined && number(stats.power_w) === null) return null;
   const config = isMapping(snap.config) ? snap.config : {};
   const hashrate = isMapping(stats.hashrate_mhs) ? stats.hashrate_mhs : {};
   const temperature = isMapping(stats.temperature_c) ? stats.temperature_c : {};

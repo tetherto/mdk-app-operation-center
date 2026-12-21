@@ -1,12 +1,14 @@
-import { ErrorCard, Spinner } from "@tetherto/mdk-react-devkit";
+import { ErrorCard, formatCount, Spinner } from "@tetherto/mdk-react-devkit";
 
 import { Page } from "../../components/page";
-import { formatCount } from "../../lib/units";
+import { VIEW_STATUS } from "../../lib/view-status";
+
 import { ContainerCard } from "./container-card";
+
 import { type ContainersView, useContainers } from "./use-containers";
 
 const subtitleOf = (view: ContainersView): string | undefined => {
-  if (view.status !== "ready") return undefined;
+  if (view.status !== VIEW_STATUS.READY) return undefined;
   return `${formatCount(view.cards.length, "container")} · ${formatCount(view.minerCount, "miner")}`;
 };
 
@@ -16,11 +18,11 @@ export const SiteOverviewPage = () => {
 
   return (
     <Page title="Site Overview" subtitle={subtitleOf(view)}>
-      {view.status === "loading" ? <Spinner type="circle" /> : null}
-      {view.status === "error" ? (
+      {view.status === VIEW_STATUS.LOADING ? <Spinner type="circle" /> : null}
+      {view.status === VIEW_STATUS.ERROR ? (
         <ErrorCard title="Could not load the containers" error={view.message} />
       ) : null}
-      {view.status === "ready" ? (
+      {view.status === VIEW_STATUS.READY ? (
         <div className="op-centre-lite-site-overview">
           {view.cards.map((card) => (
             <ContainerCard key={card.id} card={card} />

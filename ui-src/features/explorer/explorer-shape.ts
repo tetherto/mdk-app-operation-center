@@ -1,5 +1,6 @@
+import { thsToPhs, toEfficiencyWPerThs, wToKw } from "@tetherto/mdk-react-devkit";
 import type { ContainerSummary, Miner, MinerStatus } from "../../api/contract";
-import { thsToPhs, toEfficiencyWPerThs, wToKw } from "../../lib/units";
+import { displayContainerName } from "../../lib/container-name";
 
 /** What the Explorer toolbar narrows both tabs to. */
 export type ExplorerFilter = {
@@ -38,7 +39,7 @@ export type MinerExplorerRow = {
 export type ContainerOption = { id: string; name: string };
 
 export const toContainerOptions = (containers: ContainerSummary[]): ContainerOption[] =>
-  containers.map(({ id, name }) => ({ id, name }));
+  containers.map(({ id, name }) => ({ id, name: displayContainerName(name) }));
 
 /** Every rack of every container, in container order. */
 export const toRackRows = (containers: ContainerSummary[]): RackExplorerRow[] =>
@@ -47,7 +48,7 @@ export const toRackRows = (containers: ContainerSummary[]): RackExplorerRow[] =>
       id: rack.id,
       name: rack.name,
       containerId: container.id,
-      containerName: container.name,
+      containerName: displayContainerName(container.name),
       efficiencyWPerThs: toEfficiencyWPerThs(rack.powerW, rack.hashrateThs),
       hashratePhs: thsToPhs(rack.hashrateThs),
       powerKw: wToKw(rack.powerW),

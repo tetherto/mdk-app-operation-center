@@ -1,29 +1,43 @@
 import {
   Button,
+  FALLBACK,
+  HEATMAP_METRIC_SPECS,
+  HEATMAP_METRICS,
+  type HeatmapMetric,
+  HeatScaleLegend,
+  heatmapMetricsOf,
+  type LayoutView,
+  MetricGrid,
+  minerNameOf,
+  NO_SOCKET_SELECTED,
+  PanelHint,
+  PanelSection,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SidePanel,
+  socketLabelOf,
+  useHeatmap,
+  useSocketSelection,
+  Workbench,
 } from "@tetherto/mdk-react-devkit";
 
-import { FALLBACK } from "../../lib/constants";
+import type { Miner } from "../../api/contract";
+
 import { PowerCommandControls } from "../commands/power-command-controls";
-import { HeatmapLegend } from "./heatmap-legend";
-import { HEATMAP_METRIC_SPECS, HEATMAP_METRICS, type HeatmapMetric } from "./heatmap-shape";
-import { heatmapMetricsOf, type LayoutView, minerNameOf, socketLabelOf } from "./layout-shape";
-import { MetricGrid, NO_SOCKET_SELECTED, PanelHint, PanelSection, SidePanel } from "./side-panel";
-import { useHeatmap } from "./use-heatmap";
+
+import { exportSocketCsv } from "./socket-export";
+
 import { useMinerLogsDownload } from "./use-miner-logs-download";
-import { useSocketSelection } from "./use-socket-selection";
-import { Workbench } from "./workbench";
 
 const isHeatmapMetric = (value: string): value is HeatmapMetric =>
   HEATMAP_METRICS.some((metric) => metric === value);
 
 const METRIC_LABEL_ID = "op-centre-lite-heatmap-metric";
 
-type HeatmapTabProps = { layout: LayoutView };
+type HeatmapTabProps = { layout: LayoutView<Miner> };
 
 /**
  * The container's sockets coloured by one metric, inlet temperature first.
@@ -63,10 +77,12 @@ export const HeatmapTab = ({ layout }: HeatmapTabProps) => {
             </Select>
           </div>
         }
-        legend={<HeatmapLegend metric={heatmap.metric} scale={heatmap.scale} />}
+        legend={<HeatScaleLegend metric={heatmap.metric} scale={heatmap.scale} />}
         faceOf={heatmap.faceOf}
         isSelected={selection.isSelected}
         onSelect={selection.onSelect}
+        onExport={() => exportSocketCsv(layout)}
+        onPrint={() => window.print()}
       />
       <SidePanel
         title={layout.container.name}

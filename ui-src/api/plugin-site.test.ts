@@ -3,13 +3,25 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { apiErrorSchema, containersSchema, historySchema, siteConfigSchema } from "./contract";
+import {
+  apiErrorSchema,
+  containerLayoutSchema,
+  containersSchema,
+  historySchema,
+  minersPageSchema,
+  siteConfigSchema,
+} from "./contract";
 
 // The plugin as the app runtime loads it: through its plugin loader with
 // a frozen context carrying the config and the Kernel client, so the
 // controllers' ambient `require("@tetherto/mdk-gateway/plugin")` resolves.
 const load = createRequire(import.meta.url);
 const pluginDir = fileURLToPath(new URL("../../plugin/", import.meta.url));
+const manifest: unknown = load("../../package.json");
+const appVersion =
+  typeof manifest === "object" && manifest !== null && "version" in manifest
+    ? String(manifest.version)
+    : "";
 const loaderModule: unknown = load("@tetherto/mdk-app-runtime/lib/plugin-loader");
 
 type Handler = (req: {
@@ -79,11 +91,16 @@ const layout = {
 describe("plugin on the worker site", () => {
   it("serves config and containers from the layout when the Kernel lists no devices", async () => {
     const app = loadApp({ mock: false, siteName: "Test Site", layout, mdkClient: noopClient });
-    expect(siteConfigSchema.parse(await app.call("op-centre-lite.config"))).toEqual({
+    const config = siteConfigSchema.parse(await app.call("op-centre-lite.config"));
+    expect(config).toMatchObject({
       siteName: "Test Site",
       commandsEnabled: true,
       downloadUrl: null,
     });
+    // Read from this checkout: the version is the package's own, the bundle is
+    // the one in ui/, and the app is not installed anywhere, so it says so.
+    expect(config.app).toMatchObject({ version: appVersion, installedFrom: "checkout" });
+    expect(config.app.bundle).toMatch(/^[0-9a-f]{8}$/);
     const { containers } = containersSchema.parse(await app.call("op-centre-lite.containers"));
     expect(containers[0]!.minerStatus).toMatchObject({ offline: 1, empty: 1 });
     expect(
@@ -281,5 +298,97 @@ describe("plugin on the worker site", () => {
       .catch((e: unknown) => e);
     expect(error).toMatchObject({ statusCode: 403, message: "ERR_COMMANDS_DISABLED" });
     expect(calls).toBe(0);
+  });
+});
+
+/**
+ * A generated layout lists its racks and sockets in whatever order it built
+ * them in — this is the hosted demo's, read from it on 7 December 2026, with
+ * "PDU 1-3" first and sockets running 1 2 3 4 6 5 7 13. Nothing about that
+ * order is positional, so the app puts it back in the order a person walks it
+ * in, and everything that reads the layout follows.
+ */
+const scrambledLayout = {
+  containers: [
+    {
+      id: "group-1",
+      name: "group-1",
+      model: "MicroBT WhatsMiner M56",
+      nominalHashrateThs: 212,
+      meterDeviceId: null,
+      racks: ["1-3", "1-1", "1-2", "1-4"].map((rack) => ({
+        id: `group-1/${rack}`,
+        name: `PDU ${rack}`,
+        sockets: ["1", "2", "3", "4", "6", "5", "7", "13", "8", "14", "12", "9"].map(
+          (position) => ({ position, deviceId: `${rack}-${position}` }),
+        ),
+      })),
+    },
+  ],
+};
+
+describe("a layout whose racks and sockets are out of order", () => {
+  const app = loadApp({ mock: false, layout: scrambledLayout, mdkClient: noopClient });
+
+  it("lists the racks in natural order, numbers counting as numbers", async () => {
+    const { containers } = containersSchema.parse(await app.call("op-centre-lite.containers"));
+
+    expect(containers[0]?.racks.map((rack) => rack.name)).toEqual([
+      "PDU 1-1",
+      "PDU 1-2",
+      "PDU 1-3",
+      "PDU 1-4",
+    ]);
+  });
+
+  it("lists each rack's sockets in position order", async () => {
+    const layoutBody = containerLayoutSchema.parse(
+      await app.call("op-centre-lite.container-layout", { params: { id: "group-1" } }),
+    );
+
+    expect(layoutBody.racks[0]?.sockets.map((socket) => socket.position)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "12",
+      "13",
+      "14",
+    ]);
+  });
+
+  it("answers miners in the same physical order: rack, then socket", async () => {
+    const page = minersPageSchema.parse(
+      await app.call("op-centre-lite.miners", { query: { page: 1, pageSize: 14 } }),
+    );
+
+    expect(page.total).toBe(48);
+    expect(page.items.map((miner) => [miner.rackId, miner.position])).toEqual([
+      ...["1", "2", "3", "4", "5", "6", "7", "8", "9", "12", "13", "14"].map((position) => [
+        "group-1/1-1",
+        position,
+      ]),
+      ["group-1/1-2", "1"],
+      ["group-1/1-2", "2"],
+    ]);
+  });
+
+  it("sorts by position across every page, not within the page", async () => {
+    const lastPage = minersPageSchema.parse(
+      await app.call("op-centre-lite.miners", {
+        query: { sort: "position", direction: "desc", page: 1, pageSize: 2 },
+      }),
+    );
+
+    // The site's last socket, not the last of the first two rows.
+    expect(lastPage.items.map((miner) => [miner.rackId, miner.position])).toEqual([
+      ["group-1/1-4", "14"],
+      ["group-1/1-4", "13"],
+    ]);
   });
 });

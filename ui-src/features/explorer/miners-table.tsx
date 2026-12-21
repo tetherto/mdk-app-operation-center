@@ -1,14 +1,14 @@
-import type { DataTableColumnDef } from "@tetherto/mdk-react-devkit";
-
-import { type CsvColumn, csvNumber } from "../../lib/csv";
-import { MINER_STATUS_LABELS } from "../../lib/miner-status";
+import { type CsvColumn, csvNumber } from "@tetherto/mdk-ui-foundation";
 import {
   DISPLAY_FRACTION_DIGITS,
-  DISPLAY_UNITS,
+  SOCKET_STATE_LABELS,
+  UNITS,
   formatEfficiency,
   formatHashrateThs,
   formatPowerW,
-} from "../../lib/units";
+} from "@tetherto/mdk-react-devkit";
+import type { DataTableColumnDef, DataTableSortingState } from "@tetherto/mdk-react-devkit";
+
 import type { MinerExplorerRow } from "./explorer-shape";
 import { COLUMN_SIZE, ExplorerTable } from "./explorer-table";
 
@@ -21,13 +21,15 @@ const COLUMNS: DataTableColumnDef<MinerExplorerRow>[] = [
     accessorKey: "status",
     header: "Status",
     size: COLUMN_SIZE,
-    cell: ({ row }) => MINER_STATUS_LABELS[row.original.status],
+    cell: ({ row }) => SOCKET_STATE_LABELS[row.original.status],
   },
   {
     accessorKey: "efficiencyWPerThs",
     header: "Efficiency",
     size: COLUMN_SIZE,
-    cell: ({ row }) => formatEfficiency(row.original.efficiencyWPerThs),
+    // Passed rather than left to the default, which is W/TH on this devkit.
+    cell: ({ row }) =>
+      formatEfficiency(row.original.efficiencyWPerThs, UNITS.EFFICIENCY_W_PER_TH_S),
   },
   {
     accessorKey: "hashrateThs",
@@ -49,27 +51,42 @@ export const MINER_CSV_COLUMNS: CsvColumn<MinerExplorerRow>[] = [
   { header: "IP", value: (row) => row.ip },
   { header: "Container", value: (row) => row.containerName },
   { header: "Position", value: (row) => row.position },
-  { header: "Status", value: (row) => MINER_STATUS_LABELS[row.status] },
+  { header: "Status", value: (row) => SOCKET_STATE_LABELS[row.status] },
   {
-    header: `Efficiency (${DISPLAY_UNITS.EFFICIENCY_CARD})`,
+    header: `Efficiency (${UNITS.EFFICIENCY_W_PER_TH_S})`,
     value: (row) => csvNumber(row.efficiencyWPerThs, DISPLAY_FRACTION_DIGITS.EFFICIENCY),
   },
   {
-    header: `Hash rate (${DISPLAY_UNITS.HASHRATE_TH})`,
+    header: `Hash rate (${UNITS.HASHRATE_TH_S})`,
     value: (row) => csvNumber(row.hashrateThs, DISPLAY_FRACTION_DIGITS.HASHRATE_TH),
   },
   {
-    header: `Consumption (${DISPLAY_UNITS.POWER_W})`,
+    header: `Consumption (${UNITS.POWER_W})`,
     value: (row) => csvNumber(row.powerW, DISPLAY_FRACTION_DIGITS.POWER_W),
   },
 ];
 
 type MinersTableProps = {
   rows: MinerExplorerRow[];
+  sorting: DataTableSortingState;
+  onSortingChange: (sorting: DataTableSortingState) => void;
   loading: boolean;
   onRowClick: (row: MinerExplorerRow) => void;
 };
 
-export const MinersTable = ({ rows, loading, onRowClick }: MinersTableProps) => (
-  <ExplorerTable columns={COLUMNS} rows={rows} loading={loading} onRowClick={onRowClick} />
+export const MinersTable = ({
+  rows,
+  sorting,
+  onSortingChange,
+  loading,
+  onRowClick,
+}: MinersTableProps) => (
+  <ExplorerTable
+    columns={COLUMNS}
+    rows={rows}
+    sorting={sorting}
+    onSortingChange={onSortingChange}
+    loading={loading}
+    onRowClick={onRowClick}
+  />
 );

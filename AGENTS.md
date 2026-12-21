@@ -22,9 +22,9 @@ Operation Center Lite is an MDK app: one package with a Gateway plugin (`plugin/
 
 ## UI (`ui-src/`)
 
-- Layers per feature, under `features/<feature>/`: a data request in `api/` (`getParsed` / `postParsed` with a contract schema), a hook that shapes it into a view, a presentational component that only renders, and a thin page. Components never fetch.
+- Layers per feature, under `features/<feature>/`: a data request (`mdkFetchParsed` from `@tetherto/mdk-ui-foundation` with a contract schema's `parse`), a hook that shapes it into a view, a presentational component that only renders, and a thin page. Components never fetch.
 - Resolve every route with `useMdkApp().apiUrl(API_ROUTES.X)`. The installed name is the operator's choice, so never hardcode `/apps/op-centre-lite`.
-- Import `useQuery` and app hooks from `@tetherto/mdk-react-adapter`, UI from `@tetherto/mdk-react-devkit` (root import only), and `mdkFetch` from `@tetherto/mdk-ui-foundation`. Those, react, react-dom, react-router and react-query are lent by the dashboard at runtime and stay external. Anything else gets bundled.
+- Import `useQuery` and app hooks from `@tetherto/mdk-react-adapter`, UI from `@tetherto/mdk-react-devkit` (root import only), and `mdkFetchParsed` from `@tetherto/mdk-ui-foundation`. Those, react, react-dom, react-router and react-query are lent by the dashboard at runtime and stay external. Anything else gets bundled.
 - Use devkit components with the props listed in the skill's `ui-registry.json`. Build custom UI only where the devkit has no component, and keep it presentational.
 - Pages render inside `components/page.tsx`. Paths are in `app-routes.ts`, and routes are registered in `index.tsx`. Deep links use `hidden: true`.
 - Styles go in `styles.css` under the `op-centre-lite-` block, using the MDK design tokens.

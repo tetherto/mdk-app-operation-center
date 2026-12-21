@@ -1,6 +1,6 @@
 import {
-  Button,
-  ExportIcon,
+  ExportButton,
+  type ExportFormat,
   Input,
   Select,
   SelectContent,
@@ -22,18 +22,16 @@ type ExplorerToolbarProps = {
   /** What the current tab's search matches. */
   searchPlaceholder: string;
   onFilterChange: (filter: ExplorerFilter) => void;
-  onExport: () => void;
-  exporting: boolean;
+  onExport: (format: ExportFormat) => Promise<void>;
 };
 
-/** Search, container filter and CSV export, shared by the Racks and Miners tabs. */
+/** Search, container filter and CSV / JSON export, shared by the Racks and Miners tabs. */
 export const ExplorerToolbar = ({
   filter,
   containers,
   searchPlaceholder,
   onFilterChange,
   onExport,
-  exporting,
 }: ExplorerToolbarProps) => (
   <div className="op-centre-lite-explorer__toolbar">
     <Input
@@ -62,8 +60,6 @@ export const ExplorerToolbar = ({
         ))}
       </SelectContent>
     </Select>
-    <Button variant="secondary" icon={<ExportIcon />} loading={exporting} onClick={onExport}>
-      Export CSV
-    </Button>
+    <ExportButton onExport={onExport} />
   </div>
 );

@@ -1,11 +1,14 @@
 import {
+  ContainerDetailTabs,
   ErrorCard,
+  formatCount,
+  type LayoutView,
   Spinner,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
 } from "@tetherto/mdk-react-devkit";
+
+import type { Miner } from "../../api/contract";
+
+import type { JSX } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
@@ -14,23 +17,45 @@ import {
   FROM_CONTAINER_DETAIL,
   isContainerTab,
 } from "../../app-routes";
+
 import { HostedDemoBanner } from "../../components/hosted-demo-banner";
+
 import { Page } from "../../components/page";
-import { formatCount } from "../../lib/units";
+import { VIEW_STATUS } from "../../lib/view-status";
+
 import { ChartsTab } from "./charts-tab";
+
 import { HeatmapTab } from "./heatmap-tab";
+
 import { LayoutTab } from "./layout-tab";
+
 import { PowerAdjustmentTab } from "./power-adjustment-tab";
-import type { LayoutView } from "./layout-shape";
-import { useActiveTabInView } from "./use-active-tab-in-view";
+
+import { LAYOUT_NOT_FOUND } from "./layout-shape";
 import { useContainerLayout } from "./use-container-layout";
 
-// The tabs Figma shows; the ones not built yet are visible but off.
-const TAB_TRIGGERS: { tab: ContainerTab; label: string; ready: boolean }[] = [
-  { tab: CONTAINER_TABS.LAYOUT, label: "Layout", ready: true },
-  { tab: CONTAINER_TABS.POWER_ADJUSTMENT, label: "Power Adjustment", ready: true },
-  { tab: CONTAINER_TABS.CHARTS, label: "Charts", ready: true },
-  { tab: CONTAINER_TABS.HEATMAP, label: "Heatmap", ready: true },
+/**
+ * The tabs Figma shows, in its order, each with what it draws. One table, so
+ * the strip and the URL cannot come to disagree about what exists: a tab this
+ * deployment cannot serve yet carries no `view` and the strip shows it off.
+ */
+const TABS: {
+  tab: ContainerTab;
+  label: string;
+  view?: (layout: LayoutView<Miner>) => JSX.Element;
+}[] = [
+  { tab: CONTAINER_TABS.LAYOUT, label: "Layout", view: (layout) => <LayoutTab layout={layout} /> },
+  {
+    tab: CONTAINER_TABS.POWER_ADJUSTMENT,
+    label: "Power Adjustment",
+    view: (layout) => <PowerAdjustmentTab layout={layout} />,
+  },
+  { tab: CONTAINER_TABS.CHARTS, label: "Charts", view: (layout) => <ChartsTab layout={layout} /> },
+  {
+    tab: CONTAINER_TABS.HEATMAP,
+    label: "Heatmap",
+    view: (layout) => <HeatmapTab layout={layout} />,
+  },
 ];
 
 /**
@@ -38,12 +63,14 @@ const TAB_TRIGGERS: { tab: ContainerTab; label: string; ready: boolean }[] = [
  * link to a tab that ships later (`.../heatmap`) still shows a page.
  */
 const readyTabOf = (tab: string | undefined): ContainerTab =>
-  TAB_TRIGGERS.find((trigger) => trigger.ready && isContainerTab(tab) && trigger.tab === tab)
-    ?.tab ?? CONTAINER_TABS.LAYOUT;
+  TABS.find((entry) => entry.view !== undefined && isContainerTab(tab) && entry.tab === tab)?.tab ??
+  CONTAINER_TABS.LAYOUT;
 
 /** What the container is, as the design's header line reads: "MicroBT WhatsMiner M56S · 702 miners". */
-const metaOf = ({ container }: LayoutView): string =>
-  `${container.model} · ${formatCount(container.minerCount, "miner")}`;
+const metaOf = ({ container }: LayoutView<Miner>): string =>
+  // `minerCount` is optional on the devkit's container: a layout can describe
+  // racks it has no miner readings for. `toLayoutView` always counts them.
+  `${container.model} · ${formatCount(container.minerCount ?? 0, "miner")}`;
 
 /** One container: its layout, power adjustment, charts and heatmap, one tab each. */
 export const ContainerDetailPage = () => {
@@ -51,7 +78,6 @@ export const ContainerDetailPage = () => {
   const navigate = useNavigate();
   const view = useContainerLayout(id);
   const activeTab = readyTabOf(tab);
-  const tabListRef = useActiveTabInView(activeTab, view.status === "ready");
 
   const handleTabChange = (next: string) => {
     if (isContainerTab(next)) {
@@ -69,14 +95,14 @@ export const ContainerDetailPage = () => {
     </Link>
   );
 
-  if (view.status !== "ready") {
+  if (view.status !== VIEW_STATUS.READY) {
     return (
       <Page title={id} subtitle={back} className="op-centre-lite-detail">
-        {view.status === "loading" ? <Spinner type="circle" /> : null}
-        {view.status === "not-found" ? (
+        {view.status === VIEW_STATUS.LOADING ? <Spinner type="circle" /> : null}
+        {view.status === LAYOUT_NOT_FOUND ? (
           <ErrorCard title="Container not found" error={`This site has no container "${id}".`} />
         ) : null}
-        {view.status === "error" ? (
+        {view.status === VIEW_STATUS.ERROR ? (
           <ErrorCard title="Could not load the container" error={view.message} />
         ) : null}
       </Page>
@@ -91,28 +117,20 @@ export const ContainerDetailPage = () => {
       className="op-centre-lite-detail"
       demoNotice="page"
     >
-      <Tabs variant="underline" value={activeTab} onValueChange={handleTabChange}>
-        <TabsList ref={tabListRef} className="op-centre-lite-tabs">
-          {TAB_TRIGGERS.map(({ tab: value, label, ready }) => (
-            <TabsTrigger key={value} value={value} disabled={!ready}>
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <HostedDemoBanner />
-        <TabsContent value={CONTAINER_TABS.LAYOUT}>
-          <LayoutTab layout={view.layout} />
-        </TabsContent>
-        <TabsContent value={CONTAINER_TABS.HEATMAP}>
-          <HeatmapTab layout={view.layout} />
-        </TabsContent>
-        <TabsContent value={CONTAINER_TABS.POWER_ADJUSTMENT}>
-          <PowerAdjustmentTab layout={view.layout} />
-        </TabsContent>
-        <TabsContent value={CONTAINER_TABS.CHARTS}>
-          <ChartsTab layout={view.layout} />
-        </TabsContent>
-      </Tabs>
+      {/* Above the strip, not between it and the panel: the notice is about
+          the page, not about whichever tab is open. */}
+      <HostedDemoBanner />
+      <ContainerDetailTabs
+        className="op-centre-lite-tabs"
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        tabs={TABS.map(({ tab: id, label, view: draw }) => ({
+          id,
+          label,
+          disabled: draw === undefined,
+          content: draw?.(view.layout) ?? null,
+        }))}
+      />
     </Page>
   );
 };

@@ -6,29 +6,28 @@ import {
 } from "@tetherto/mdk-react-devkit";
 import { useMemo } from "react";
 
-import { useAreaFill } from "../../lib/use-area-fill";
-import { useLineChartData } from "../../lib/use-line-chart-data";
+import { VIEW_STATUS } from "../../lib/view-status";
 import type { HistoryToggle } from "./history-intervals";
 import type { HistoryView } from "./use-history";
 
 const EMPTY_CHART: LineChartCardData = { datasets: [] };
 
 /**
- * The design's legend keys: a filled square in the series colour, or a dash
- * for a dashed line (nominal). The devkit's own key is an outlined box.
+ * A dashed series (nominal) keys as a dash, so its legend matches its line. The
+ * devkit's key is a box whatever the line style; solid series keep it.
  */
-const withLegendKeys = (data: LineChartCardData): LineChartCardData => ({
+const withDashedKeys = (data: LineChartCardData): LineChartCardData => ({
   ...data,
-  datasets: data.datasets.map((dataset) => ({
-    ...dataset,
-    legendIcon: (
-      <span
-        className="op-centre-lite-legend-key"
-        data-line={dataset.lineStyle ?? "solid"}
-        style={{ color: dataset.borderColor }}
-      />
-    ),
-  })),
+  datasets: data.datasets.map((dataset) =>
+    dataset.lineStyle === "dashed"
+      ? {
+          ...dataset,
+          legendIcon: (
+            <span className="op-centre-lite-legend-dash" style={{ color: dataset.borderColor }} />
+          ),
+        }
+      : dataset,
+  ),
 });
 
 type HistoryChartCardProps = {
@@ -38,8 +37,8 @@ type HistoryChartCardProps = {
   toggle?: HistoryToggle;
   /** The time axis labels (date-fns pattern). */
   axisFormat: string;
-  /** Fill the area under the first series, as the design draws power. */
-  fill?: boolean;
+  /** Start the y axis at zero, as for power: an amount read from nothing up. */
+  beginAtZero?: boolean;
 };
 
 /**
@@ -52,18 +51,18 @@ export const HistoryChartCard = ({
   view,
   toggle,
   axisFormat,
-  fill = false,
+  beginAtZero = false,
 }: HistoryChartCardProps) => {
-  const chart = useLineChartData(view.status === "ready" ? view.chart : EMPTY_CHART);
-  useAreaFill(chart.chartRef, chart.chartReady, chart.data, fill);
-  const data = useMemo(() => withLegendKeys(chart.data), [chart.data]);
-  if (view.status === "error")
+  // One data object per body, so a re-render of the page does not hand the chart new data.
+  const chart = view.status === VIEW_STATUS.READY ? view.chart : undefined;
+  const data = useMemo(() => (chart === undefined ? EMPTY_CHART : withDashedKeys(chart)), [chart]);
+  if (view.status === VIEW_STATUS.ERROR)
     return <ErrorCard title={`Could not load ${title.toLowerCase()}`} error={view.message} />;
 
   // A new window keeps the previous chart on screen while it loads: it dims
   // under a loader. The card's own `isLoading` swaps the chart out, and the
   // chart it remounts afterwards does not draw, so it is for the first load only.
-  const stale = view.status === "ready" && view.stale;
+  const stale = view.status === VIEW_STATUS.READY && view.stale;
 
   return (
     <div className="op-centre-lite-history" data-stale={stale} aria-busy={stale}>
@@ -71,12 +70,15 @@ export const HistoryChartCard = ({
       <LineChartCard
         title={title}
         data={data}
-        chartRef={chart.chartRef}
-        isLoading={view.status === "loading"}
+        isLoading={view.status === VIEW_STATUS.LOADING}
         timelineOptions={toggle?.options}
         timeline={toggle?.value}
         onTimelineChange={toggle?.onChange}
-        chartProps={{ customDateFormat: axisFormat, disableAutoRange: true }}
+        chartProps={{
+          customDateFormat: axisFormat,
+          disableAutoRange: true,
+          beginAtZero,
+        }}
         detailLegends
         minHeight={280}
       />

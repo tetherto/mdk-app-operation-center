@@ -23,7 +23,7 @@ type MockSite = {
   powerMeters: () => unknown;
   history: (query: object, now?: number) => unknown;
   containerLayout: (id: string) => unknown;
-  miners: (query: object) => unknown;
+  miners: (query: object, now?: number) => unknown;
   minerLogs: (id: string) => { filename: string; contentType: string; data: unknown } | null;
   setPowerMode: (target: object, mode: string) => unknown;
   setPowerPct: (target: object, pct: number) => unknown;
@@ -116,6 +116,62 @@ describe("plugin mock site matches the contract", () => {
     expect(logs?.contentType).toMatch(/^text\/plain/);
     expect(Buffer.isBuffer(logs?.data)).toBe(true);
     expect(site.minerLogs("nope")).toBeNull();
+  });
+
+  describe("sorting miners", () => {
+    // The mock's readings drift with the clock, so every page of one list is
+    // read at the same instant; a real site's snapshot is shared the same way.
+    // Taken from the clock after the site exists rather than written down as a
+    // date: the mock boots its miners at up to nine days before the moment it
+    // was created, so any earlier instant is one where some of them have not
+    // started yet and report a negative uptime.
+    let readAt = 0;
+    beforeEach(() => {
+      readAt = Date.now();
+    });
+    const minersAt = (query: object) => minersPageSchema.parse(site.miners(query, readAt));
+    /** Every miner the query matches, read the way the CSV export reads them. */
+    const allMiners = (query: object) =>
+      [1, 2].flatMap((page) => minersAt({ ...query, page, pageSize: 200 }).items);
+
+    it("orders every matching miner before it pages, so page 1 is the top of the site", () => {
+      const powers = allMiners({ sort: "power", direction: "desc" }).map((m) => m.powerW);
+      const first = minersAt({ sort: "power", direction: "desc", page: 1, pageSize: 10 });
+
+      expect(powers).toHaveLength(first.total);
+      expect(powers).toEqual([...powers].sort((a, b) => b - a));
+      // The first row on screen is the highest of all 288, not of the ten shown.
+      expect(first.items[0]?.powerW).toBe(Math.max(...powers));
+    });
+
+    it("carries the order across pages", () => {
+      const query = { sort: "serial", direction: "desc", pageSize: 10 };
+      const page1 = minersAt({ ...query, page: 1 });
+      const page2 = minersAt({ ...query, page: 2 });
+
+      expect(page1.items.at(-1)?.serial.localeCompare(page2.items[0]?.serial ?? "")).toBe(1);
+    });
+
+    it("sorts a miner with no hashrate last whichever way efficiency points", () => {
+      const idle = (miners: { hashrateThs: number }[]) =>
+        miners.filter((m) => m.hashrateThs === 0).length;
+      const ascending = allMiners({ sort: "efficiency", direction: "asc" });
+      const descending = allMiners({ sort: "efficiency", direction: "desc" });
+      const count = idle(ascending);
+
+      expect(count).toBeGreaterThan(0);
+      expect(idle(ascending.slice(-count))).toBe(count);
+      expect(idle(descending.slice(-count))).toBe(count);
+    });
+
+    it("answers in the site's own order when the query names no sort", () => {
+      const positions = allMiners({}).map((m) => m.position);
+
+      expect(positions.slice(0, 3)).toEqual(["1-1-1", "1-1-2", "1-1-3"]);
+      expect(allMiners({ sort: "position", direction: "asc" }).map((m) => m.position)).toEqual(
+        positions,
+      );
+    });
   });
 });
 

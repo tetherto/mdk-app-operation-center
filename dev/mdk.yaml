@@ -912,6 +912,10 @@ spec:
             opts: { host: 127.0.0.1, port: 18175, baseW: 62000 }
           - id: meter-4
             opts: { host: 127.0.0.1, port: 18176, baseW: 64000 }
+          # The site's main meter: the four containers plus what nothing else
+          # meters (cooling, pumps), which Site Efficiency shows as "Not metered".
+          - id: meter-site
+            opts: { host: 127.0.0.1, port: 18177, baseW: 312000 }
     - name: containers
       package: container-sim
       config:
@@ -966,6 +970,10 @@ spec:
         fleet:
           liveFallback: true
         layout:
+          # Comment out to see the page without a site meter: the total then
+          # comes from the container meters, and dropping their meterDeviceId
+          # too leaves the page with nothing to measure the site.
+          siteMeterDeviceId: meter-site
           containers:
             - id: container-1
               name: Container 1

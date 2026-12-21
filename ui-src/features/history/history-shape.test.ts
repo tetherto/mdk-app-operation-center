@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { scopeKindOf, seriesStats, toHashrateChart, toPowerChart } from "./history-shape";
+import { scopeKindOf, toHashrateChart, toPowerChart } from "./history-shape";
 
 const T0 = 1_792_000_000_000;
-
-describe("seriesStats", () => {
-  it("returns min, max and average", () => {
-    expect(seriesStats([2, 4, 9])).toEqual({ min: 2, max: 9, avg: 5 });
-  });
-
-  it("returns undefined for an empty series", () => {
-    expect(seriesStats([])).toBeUndefined();
-  });
-});
 
 describe("toHashrateChart", () => {
   const chart = toHashrateChart({
@@ -163,7 +153,13 @@ describe("series labels", () => {
     );
     const power = toPowerChart({ metric: "power", interval: "5m", unit: "W", points: [] }, "rack");
 
-    expect(hashrate.datasets[0]?.label).toBe("Container hash rate");
-    expect(power.datasets[0]?.label).toBe("Rack consumption");
+    expect(hashrate.datasets[0]?.label).toBe("Container Hash Rate");
+    expect(power.datasets[0]?.label).toBe("Rack Consumption");
+  });
+
+  it("says whose consumption the site series is, since the meters read higher", () => {
+    const power = toPowerChart({ metric: "power", interval: "5m", unit: "W", points: [] });
+
+    expect(power.datasets[0]?.label).toBe("Miners Consumption");
   });
 });

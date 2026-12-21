@@ -1,13 +1,13 @@
-import type { DataTableColumnDef } from "@tetherto/mdk-react-devkit";
-
-import { type CsvColumn, csvNumber } from "../../lib/csv";
+import { type CsvColumn, csvNumber } from "@tetherto/mdk-ui-foundation";
 import {
   DISPLAY_FRACTION_DIGITS,
-  DISPLAY_UNITS,
+  UNITS,
   formatEfficiency,
   formatHashratePhs,
   formatPowerKw,
-} from "../../lib/units";
+} from "@tetherto/mdk-react-devkit";
+import type { DataTableColumnDef, DataTableSortingState } from "@tetherto/mdk-react-devkit";
+
 import type { RackExplorerRow } from "./explorer-shape";
 import { COLUMN_SIZE, ExplorerTable } from "./explorer-table";
 
@@ -18,7 +18,9 @@ const COLUMNS: DataTableColumnDef<RackExplorerRow>[] = [
     accessorKey: "efficiencyWPerThs",
     header: "Efficiency",
     size: COLUMN_SIZE,
-    cell: ({ row }) => formatEfficiency(row.original.efficiencyWPerThs),
+    // Passed rather than left to the default, which is W/TH on this devkit.
+    cell: ({ row }) =>
+      formatEfficiency(row.original.efficiencyWPerThs, UNITS.EFFICIENCY_W_PER_TH_S),
   },
   {
     accessorKey: "hashratePhs",
@@ -39,24 +41,32 @@ export const RACK_CSV_COLUMNS: CsvColumn<RackExplorerRow>[] = [
   { header: "Rack", value: (row) => row.name },
   { header: "Container", value: (row) => row.containerName },
   {
-    header: `Efficiency (${DISPLAY_UNITS.EFFICIENCY_CARD})`,
+    header: `Efficiency (${UNITS.EFFICIENCY_W_PER_TH_S})`,
     value: (row) => csvNumber(row.efficiencyWPerThs, DISPLAY_FRACTION_DIGITS.EFFICIENCY),
   },
   {
-    header: `Hash rate (${DISPLAY_UNITS.HASHRATE})`,
-    value: (row) => csvNumber(row.hashratePhs, DISPLAY_FRACTION_DIGITS.HASHRATE),
+    header: `Hash rate (${UNITS.HASHRATE_PH_S})`,
+    value: (row) => csvNumber(row.hashratePhs, DISPLAY_FRACTION_DIGITS.HASHRATE_PH),
   },
   {
-    header: `Consumption (${DISPLAY_UNITS.POWER_KW})`,
+    header: `Consumption (${UNITS.POWER_KW})`,
     value: (row) => csvNumber(row.powerKw, DISPLAY_FRACTION_DIGITS.POWER_KW),
   },
 ];
 
 type RacksTableProps = {
   rows: RackExplorerRow[];
+  sorting: DataTableSortingState;
+  onSortingChange: (sorting: DataTableSortingState) => void;
   onRowClick: (row: RackExplorerRow) => void;
 };
 
-export const RacksTable = ({ rows, onRowClick }: RacksTableProps) => (
-  <ExplorerTable columns={COLUMNS} rows={rows} onRowClick={onRowClick} />
+export const RacksTable = ({ rows, sorting, onSortingChange, onRowClick }: RacksTableProps) => (
+  <ExplorerTable
+    columns={COLUMNS}
+    rows={rows}
+    sorting={sorting}
+    onSortingChange={onSortingChange}
+    onRowClick={onRowClick}
+  />
 );

@@ -1,25 +1,26 @@
 import { useMdkApp, useQuery } from "@tetherto/mdk-react-adapter";
 import type { LineChartCardData } from "@tetherto/mdk-react-devkit";
+import { mdkFetchParsed } from "@tetherto/mdk-ui-foundation";
 import { useMemo } from "react";
 
 import { type HistoryQuery, historySchema } from "../../api/contract";
 import { QUERY_KEYS } from "../../api/query-keys";
-import { getParsed } from "../../api/request";
 import { API_ROUTES } from "../../api/routes";
 import { describeRequestError } from "../../lib/describe-request-error";
+import { type ErrorView, type LoadingView, VIEW_STATUS } from "../../lib/view-status";
 import { scopeKindOf, toHashrateChart, toPowerChart } from "./history-shape";
 import { bucketStartsOf } from "./history-window";
 
 const LIVE_REFETCH_MS = 60_000;
 
 export type HistoryView =
-  | { status: "loading" }
-  | { status: "error"; message: string }
+  | LoadingView
+  | ErrorView
   /**
    * `stale`: the chart is the previous query's while the new one loads (a new
    * interval or window), so the card shows its loading state over it.
    */
-  | { status: "ready"; chart: LineChartCardData; stale: boolean };
+  | { status: typeof VIEW_STATUS.READY; chart: LineChartCardData; stale: boolean };
 
 const toSearchParams = (query: HistoryQuery): URLSearchParams => {
   const params = new URLSearchParams({ metric: query.metric, interval: query.interval });
@@ -57,7 +58,7 @@ export const useHistory = (query: HistoryQuery): HistoryView => {
     // on its own; both are epoch-aligned, so they line up, and a skewed browser
     // clock only adds or drops a few empty buckets at the end of the chart.
     queryFn: async () => {
-      const history = await getParsed(url, historySchema);
+      const history = await mdkFetchParsed(url, (body) => historySchema.parse(body));
       return { history, buckets: bucketStartsOf(query, Date.now()) };
     },
     refetchInterval: isLiveQuery(query, Date.now()) ? LIVE_REFETCH_MS : false,
@@ -77,7 +78,9 @@ export const useHistory = (query: HistoryQuery): HistoryView => {
 
   // A failed background refetch keeps the last good chart; the error shows only
   // when there is nothing to show.
-  if (chart !== undefined) return { status: "ready", chart, stale: result.isPlaceholderData };
-  if (result.isError) return { status: "error", message: describeRequestError(result.error, url) };
-  return { status: "loading" };
+  if (chart !== undefined)
+    return { status: VIEW_STATUS.READY, chart, stale: result.isPlaceholderData };
+  if (result.isError)
+    return { status: VIEW_STATUS.ERROR, message: describeRequestError(result.error, url) };
+  return { status: VIEW_STATUS.LOADING };
 };

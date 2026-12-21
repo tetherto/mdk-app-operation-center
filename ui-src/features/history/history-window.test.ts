@@ -8,6 +8,7 @@ import {
   fitInterval,
   HISTORY_SPANS,
   type HistoryWindow,
+  HISTORY_WINDOW_KINDS,
   intervalsFor,
   RANGE_CHART_POINTS,
   rangeIntervalOf,
@@ -21,7 +22,11 @@ import {
 } from "./history-window";
 
 const DAY_MS = 86_400_000;
-const rangeOf = (days: number): HistoryWindow => ({ kind: "range", start: 0, end: days * DAY_MS });
+const rangeOf = (days: number): HistoryWindow => ({
+  kind: HISTORY_WINDOW_KINDS.RANGE,
+  start: 0,
+  end: days * DAY_MS,
+});
 
 describe("bucketCount", () => {
   it("counts aligned buckets with both ends included, as the plugin does", () => {
@@ -33,8 +38,12 @@ describe("bucketCount", () => {
 describe("intervalsFor", () => {
   it("keeps an interval at exactly the point limit and drops it one bucket past", () => {
     const step = BUCKET_MS["5m"];
-    expect(intervalsFor({ kind: "range", start: 0, end: 999 * step })).toContain("5m");
-    expect(intervalsFor({ kind: "range", start: 0, end: 1000 * step })).not.toContain("5m");
+    expect(intervalsFor({ kind: HISTORY_WINDOW_KINDS.RANGE, start: 0, end: 999 * step })).toContain(
+      "5m",
+    );
+    expect(
+      intervalsFor({ kind: HISTORY_WINDOW_KINDS.RANGE, start: 0, end: 1000 * step }),
+    ).not.toContain("5m");
   });
 
   it("offers every interval for the recent window", () => {
@@ -100,7 +109,7 @@ describe("toRangeQuery", () => {
       toRangeQuery(
         "hashrate",
         "30m",
-        { kind: "range", start: 1, end: 2 },
+        { kind: HISTORY_WINDOW_KINDS.RANGE, start: 1, end: 2 },
         { containerId: "c1", rackId: "c1-r2" },
       ),
     ).toEqual({
@@ -134,7 +143,8 @@ describe("bucketStartsOf", () => {
 
 describe("rangeIntervalOf", () => {
   const MINUTE_MS = 60_000;
-  const minutes = (count: number) => ({ kind: "range", start: 0, end: count * MINUTE_MS }) as const;
+  const minutes = (count: number) =>
+    ({ kind: HISTORY_WINDOW_KINDS.RANGE, start: 0, end: count * MINUTE_MS }) as const;
 
   it("reads at 1 minute while that stays within the chart's points", () => {
     expect(bucketCount("1m", 0, (RANGE_CHART_POINTS - 1) * MINUTE_MS)).toBe(RANGE_CHART_POINTS);
@@ -146,14 +156,16 @@ describe("rangeIntervalOf", () => {
   });
 
   it("reads seven days at 3 hours, 30 minutes being too many points", () => {
-    const week = { kind: "range", start: 0, end: 7 * DAY_MS } as const;
+    const week = { kind: HISTORY_WINDOW_KINDS.RANGE, start: 0, end: 7 * DAY_MS } as const;
 
     expect(bucketCount("30m", week.start, week.end)).toBeGreaterThan(RANGE_CHART_POINTS);
     expect(rangeIntervalOf(week)).toBe("3h");
   });
 
   it("falls back to the coarsest bucket size when even that is too many", () => {
-    expect(rangeIntervalOf({ kind: "range", start: 0, end: 400 * DAY_MS })).toBe("1d");
+    expect(rangeIntervalOf({ kind: HISTORY_WINDOW_KINDS.RANGE, start: 0, end: 400 * DAY_MS })).toBe(
+      "1d",
+    );
   });
 });
 
@@ -162,7 +174,7 @@ describe("defaultRangeWindow", () => {
     const now = new Date(2026, 10, 9, 15, 30).getTime();
 
     expect(defaultRangeWindow(now)).toEqual({
-      kind: "range",
+      kind: HISTORY_WINDOW_KINDS.RANGE,
       start: new Date(2026, 10, 3).getTime(),
       end: new Date(2026, 10, 9, 23, 59, 59, 999).getTime(),
     });
@@ -180,7 +192,7 @@ describe("toRangeWindow", () => {
     const window = toRangeWindow(new Date(2026, 9, 1, 15), new Date(2026, 9, 2, 9), Infinity);
 
     expect(window).toEqual({
-      kind: "range",
+      kind: HISTORY_WINDOW_KINDS.RANGE,
       start: new Date(2026, 9, 1).getTime(),
       end: new Date(2026, 9, 2, 23, 59, 59, 999).getTime(),
     });

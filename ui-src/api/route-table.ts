@@ -51,7 +51,7 @@ type RouteBase = {
 /**
  * One application error: the HTTP status it answers with and what it means.
  * The manifest lists the codes in `errors` and describes each status under
- * `http.responses`, the shape MDK's route-table schema (0.15.0) checks.
+ * `http.responses`, the shape MDK's route-table schema (0.14.0) checks.
  */
 type RouteError = { status: number; description: string };
 

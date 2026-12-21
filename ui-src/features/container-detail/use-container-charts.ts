@@ -1,7 +1,7 @@
 import type { DateRange } from "@tetherto/mdk-react-devkit";
 import { useEffect, useState } from "react";
 
-import type { HistoryMetric } from "../../api/contract";
+import type { HistoryMetric, Miner } from "../../api/contract";
 import {
   defaultRangeWindow,
   type HistoryScope,
@@ -12,7 +12,7 @@ import {
   toRangeWindow,
 } from "../history/history-window";
 import { type HistoryView, useHistory } from "../history/use-history";
-import type { LayoutView } from "./layout-shape";
+import type { LayoutView } from "@tetherto/mdk-react-devkit";
 
 /** One chart of the tab: its series and how its axis labels time. */
 export type ContainerChart = { view: HistoryView; axisFormat: string };
@@ -59,7 +59,7 @@ const ROLLOVER_GRACE_MS = 1000;
  * keeps filling; a picked range ends at the end of its last day, or now for
  * today.
  */
-export const useContainerCharts = (layout: LayoutView): ContainerCharts => {
+export const useContainerCharts = (layout: LayoutView<Miner>): ContainerCharts => {
   const [rackId, setRackId] = useState<string | undefined>(undefined);
   const [picked, setPicked] = useState<PickedRange | undefined>(undefined);
   // The picker's first click, shown until the second completes the range.

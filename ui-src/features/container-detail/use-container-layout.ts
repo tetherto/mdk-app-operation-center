@@ -1,15 +1,15 @@
 import { useMdkApp, useQuery } from "@tetherto/mdk-react-adapter";
+import { mdkFetchParsed } from "@tetherto/mdk-ui-foundation";
 import { useMemo } from "react";
 
 import { containerLayoutSchema } from "../../api/contract";
 import { QUERY_KEYS } from "../../api/query-keys";
-import { getParsed } from "../../api/request";
 import { containerLayoutRoute } from "../../api/routes";
 import {
-  type ContainerLayoutView,
   isUnknownContainer,
   toContainerLayoutView,
   toLayoutView,
+  type ContainerLayoutView,
 } from "./layout-shape";
 
 const LAYOUT_REFETCH_MS = 30_000;
@@ -23,7 +23,7 @@ export const useContainerLayout = (containerId: string): ContainerLayoutView => 
 
   const query = useQuery({
     queryKey: QUERY_KEYS.live("layout", url),
-    queryFn: () => getParsed(url, containerLayoutSchema),
+    queryFn: () => mdkFetchParsed(url, (body) => containerLayoutSchema.parse(body)),
     refetchInterval: LAYOUT_REFETCH_MS,
     retry: (failureCount, error) => !isUnknownContainer(error) && failureCount < LAYOUT_MAX_RETRIES,
   });

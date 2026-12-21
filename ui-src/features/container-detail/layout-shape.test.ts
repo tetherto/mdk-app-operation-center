@@ -2,15 +2,10 @@ import { MdkFetchError } from "@tetherto/mdk-ui-foundation";
 import { describe, expect, it } from "vitest";
 
 import type { ContainerLayout, Miner } from "../../api/contract";
+import { VIEW_STATUS } from "../../lib/view-status";
 import {
-  findMiner,
-  heatmapMetricsOf,
   isUnknownContainer,
-  layoutMetricsOf,
-  minerNameOf,
-  orderedSockets,
-  socketLabelOf,
-  socketStateOf,
+  LAYOUT_NOT_FOUND,
   toContainerLayoutView,
   toLayoutView,
 } from "./layout-shape";
@@ -107,144 +102,32 @@ describe("toLayoutView", () => {
   });
 });
 
-describe("socketStateOf", () => {
-  it("tells a miner that errors but still hashes from one that stopped", () => {
-    expect(socketStateOf(createMiner({ status: "error", hashrateThs: 50 }))).toBe("mining-error");
-    expect(socketStateOf(createMiner({ status: "error", hashrateThs: 0 }))).toBe("error");
-    expect(socketStateOf(null)).toBe("empty");
-  });
-});
-
-describe("orderedSockets", () => {
-  it("lists every socket by position, numbers in numeric order", () => {
-    const layout = createLayout();
-    layout.racks[0]?.sockets.push({
-      position: "1-1-10",
-      miner: null,
-      currentA: null,
-      enabled: null,
-    });
-
-    expect(orderedSockets(toLayoutView(layout)).map((socket) => socket.position)).toEqual([
-      "1-1-1",
-      "1-1-2",
-      "1-1-10",
-      "1-2-9",
-      "1-2-10",
-    ]);
-  });
-});
-
-describe("findMiner", () => {
-  const view = toLayoutView(createLayout());
-
-  it("finds a miner in any rack, with the rack the grid shows it in", () => {
-    const placed = findMiner(view, "miner-1-2-10");
-    expect(placed?.miner.status).toBe("sleep");
-    expect(placed?.rack.name).toBe("Rack 2");
-  });
-
-  it("finds nothing for an unknown or missing id", () => {
-    expect(findMiner(view, "miner-9")).toBeUndefined();
-    expect(findMiner(view, undefined)).toBeUndefined();
-  });
-});
-
-describe("socketLabelOf", () => {
-  it("names the miner's rack, then its socket", () => {
-    const rack = { id: "rack-x", name: "PDU 1-3", sockets: [] };
-    expect(socketLabelOf({ miner: createMiner({ position: "2" }), rack })).toBe(
-      "PDU 1-3 · Socket 2",
-    );
-  });
-
-  it("names the rack the grid shows the miner in, whatever its rackId says", () => {
-    const view = toLayoutView(createLayout());
-    const placed = findMiner(view, "miner-1-2-10");
-    expect(placed && socketLabelOf(placed)).toBe("Rack 2 · Socket 1-1-1");
-  });
-});
-
-describe("minerNameOf", () => {
-  it("names a miner by its serial", () => {
-    expect(minerNameOf(createMiner({ serial: "WM1101" }))).toBe("WM1101");
-  });
-
-  it("falls back to the id while the miner reports no serial", () => {
-    expect(minerNameOf(createMiner({ id: "miner-7", serial: "" }))).toBe("miner-7");
-  });
-});
-
-const valuesOf = (rows: { label: string; value: string }[]) =>
-  Object.fromEntries(rows.map(({ label, value }) => [label, value]));
-
-describe("layoutMetricsOf", () => {
-  it("lists the Layout tab's readings, the status coloured as its socket", () => {
-    const rows = layoutMetricsOf(createMiner());
-
-    expect(valuesOf(rows)).toEqual({
-      "Hash Rate": "101.84 TH/s",
-      Consumption: "3.25 kW",
-      Status: "Mining",
-      IP: "10.1.1.21",
-    });
-    expect(rows.find((row) => row.label === "Status")?.state).toBe("normal");
-  });
-});
-
-describe("heatmapMetricsOf", () => {
-  it("lists the Heatmap tab's readings, with the container's ambient as Env Temp", () => {
-    const now = 1_792_000_000_000;
-    const rows = heatmapMetricsOf(
-      createMiner({ uptimeS: 5 * 86_400, lastUpdate: now - 59_000, envTempC: 27.36 }),
-      now,
-    );
-
-    expect(valuesOf(rows)).toMatchObject({
-      Efficiency: "31.89 W/TH/s",
-      Frequency: "785 MHz",
-      Temperature: "92.9 °C",
-      "Inlet Temp": "34.8 °C",
-      "Env Temp": "27.4 °C",
-      "Power Mode": "Normal",
-      Uptime: "5 days",
-      Status: "Mining",
-      "Last Update": "59 s ago",
-    });
-  });
-
-  it("shows - for Env Temp when the container has no reading", () => {
-    const rows = heatmapMetricsOf(createMiner({ envTempC: null }), 1_792_000_000_000);
-    expect(valuesOf(rows)["Env Temp"]).toBe("-");
-  });
-});
-
 describe("toContainerLayoutView", () => {
   const layout = toLayoutView(createLayout());
   const url = "/apps/op-centre-lite/api/containers/container-1/layout";
 
   it("shows the layout, even when a background refetch failed", () => {
     expect(toContainerLayoutView(layout, new Error("boom"), url)).toEqual({
-      status: "ready",
+      status: VIEW_STATUS.READY,
       layout,
     });
   });
 
   it("calls a 404 an unknown container", () => {
     expect(toContainerLayoutView(undefined, new MdkFetchError(404, "Not Found"), url)).toEqual({
-      status: "not-found",
+      status: LAYOUT_NOT_FOUND,
     });
   });
 
   it("reports any other failure with its reason", () => {
     expect(toContainerLayoutView(undefined, new Error("boom"), url)).toEqual({
-      status: "error",
+      status: VIEW_STATUS.ERROR,
       message: "boom",
     });
   });
 
   it("is loading without a layout or an error", () => {
-    expect(toContainerLayoutView(undefined, null, url)).toEqual({ status: "loading" });
+    expect(toContainerLayoutView(undefined, null, url)).toEqual({ status: VIEW_STATUS.LOADING });
   });
 });
 

@@ -1,7 +1,7 @@
+import { mdkFetchParsed } from "@tetherto/mdk-ui-foundation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Miner, MINERS_MAX_PAGE_SIZE } from "../../api/contract";
-import { getParsed } from "../../api/request";
 import {
   EXPORT_PAGES_PER_BATCH,
   fetchAllMiners,
@@ -9,9 +9,12 @@ import {
   toMinersSearchParams,
 } from "./miners-request";
 
-vi.mock("../../api/request", () => ({ getParsed: vi.fn<typeof getParsed>() }));
+vi.mock("@tetherto/mdk-ui-foundation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tetherto/mdk-ui-foundation")>()),
+  mdkFetchParsed: vi.fn<typeof mdkFetchParsed>(),
+}));
 
-const mockedGetParsed = vi.mocked(getParsed);
+const mockedFetchParsed = vi.mocked(mdkFetchParsed);
 
 const MINERS_URL = "/api/miners";
 const NO_FILTER = { search: "", containerId: undefined };
@@ -41,7 +44,7 @@ const pageOfUrl = (url: string) => Number(new URL(url, "http://host").searchPara
 
 // Answers every page request of a site with `total` miners, as the route does.
 const serveMiners = (total: number) => {
-  mockedGetParsed.mockImplementation(async (url) => {
+  mockedFetchParsed.mockImplementation(async (url) => {
     const page = pageOfUrl(url);
     const from = (page - 1) * MINERS_MAX_PAGE_SIZE;
     const count = Math.max(Math.min(MINERS_MAX_PAGE_SIZE, total - from), 0);
@@ -50,10 +53,10 @@ const serveMiners = (total: number) => {
   });
 };
 
-const requestedPages = () => mockedGetParsed.mock.calls.map(([url]) => pageOfUrl(url));
+const requestedPages = () => mockedFetchParsed.mock.calls.map(([url]) => pageOfUrl(url));
 
 beforeEach(() => {
-  mockedGetParsed.mockReset();
+  mockedFetchParsed.mockReset();
 });
 
 describe("toMinersQuery", () => {
@@ -72,6 +75,12 @@ describe("toMinersQuery", () => {
       containerId: "container-1",
     });
   });
+
+  it("asks the route to order the whole list when a column is sorted", () => {
+    expect(
+      toMinersQuery(NO_FILTER, 1, 10, { sort: "efficiency", direction: "desc" }),
+    ).toMatchObject({ sort: "efficiency", direction: "desc" });
+  });
 });
 
 describe("toMinersSearchParams", () => {
@@ -81,9 +90,13 @@ describe("toMinersSearchParams", () => {
       pageSize: 10,
       search: "10.0.1.1",
       containerId: "container-2",
+      sort: "serial",
+      direction: "desc",
     });
 
-    expect(params.toString()).toBe("page=3&pageSize=10&search=10.0.1.1&containerId=container-2");
+    expect(params.toString()).toBe(
+      "page=3&pageSize=10&search=10.0.1.1&containerId=container-2&sort=serial&direction=desc",
+    );
   });
 
   it("leaves out what the query does not give", () => {
@@ -124,7 +137,7 @@ describe("fetchAllMiners", () => {
 
     await fetchAllMiners(MINERS_URL, { search: "HT", containerId: "container-1" });
 
-    for (const [url] of mockedGetParsed.mock.calls) {
+    for (const [url] of mockedFetchParsed.mock.calls) {
       const params = new URL(url, "http://host").searchParams;
       expect(params.get("search")).toBe("HT");
       expect(params.get("containerId")).toBe("container-1");
@@ -132,11 +145,23 @@ describe("fetchAllMiners", () => {
     }
   });
 
+  it("asks for every page in the table's order, so the CSV reads down the column", async () => {
+    serveMiners(MINERS_MAX_PAGE_SIZE + 1);
+
+    await fetchAllMiners(MINERS_URL, NO_FILTER, { sort: "power", direction: "desc" });
+
+    for (const [url] of mockedFetchParsed.mock.calls) {
+      const params = new URL(url, "http://host").searchParams;
+      expect(params.get("sort")).toBe("power");
+      expect(params.get("direction")).toBe("desc");
+    }
+  });
+
   it("never has more than one batch of pages in flight", async () => {
     let inFlight = 0;
     let mostInFlight = 0;
     const total = MINERS_MAX_PAGE_SIZE * 10;
-    mockedGetParsed.mockImplementation(async (url) => {
+    mockedFetchParsed.mockImplementation(async (url) => {
       inFlight += 1;
       mostInFlight = Math.max(mostInFlight, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 1));

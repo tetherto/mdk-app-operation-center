@@ -1,3 +1,6 @@
+import { TIME } from "@tetherto/mdk-react-devkit";
+import { ONE_DAY_MS } from "@tetherto/mdk-ui-foundation";
+
 import {
   HISTORY_DEFAULT_POINTS,
   HISTORY_INTERVALS,
@@ -7,27 +10,35 @@ import {
   type HistoryQuery,
 } from "../../api/contract";
 
-const MINUTE_MS = 60_000;
-
 /** The length of one bucket of each interval. */
 export const BUCKET_MS: Record<HistoryInterval, number> = {
-  "1m": MINUTE_MS,
-  "5m": 5 * MINUTE_MS,
-  "30m": 30 * MINUTE_MS,
-  "3h": 180 * MINUTE_MS,
-  "1d": 1440 * MINUTE_MS,
+  "1m": TIME.ONE_MIN,
+  "5m": 5 * TIME.ONE_MIN,
+  "30m": 30 * TIME.ONE_MIN,
+  "3h": 180 * TIME.ONE_MIN,
+  "1d": ONE_DAY_MS,
 };
+
+/** Which stretch of history a chart shows. */
+export const HISTORY_WINDOW_KINDS = {
+  /** The latest buckets, ending now and refreshing. */
+  RECENT: "recent",
+  /** A fixed range the operator picked. */
+  RANGE: "range",
+} as const;
 
 /**
  * Which stretch of history a chart shows: the latest buckets, ending now and
  * refreshing, or a fixed range the operator picked (ms epoch).
  */
-export type HistoryWindow = { kind: "recent" } | { kind: "range"; start: number; end: number };
+export type HistoryWindow =
+  | { kind: typeof HISTORY_WINDOW_KINDS.RECENT }
+  | { kind: typeof HISTORY_WINDOW_KINDS.RANGE; start: number; end: number };
 
-export const RECENT_WINDOW: HistoryWindow = { kind: "recent" };
+export const RECENT_WINDOW: HistoryWindow = { kind: HISTORY_WINDOW_KINDS.RECENT };
 
 /** A window over a picked range. */
-export type RangeWindow = Extract<HistoryWindow, { kind: "range" }>;
+export type RangeWindow = Extract<HistoryWindow, { kind: typeof HISTORY_WINDOW_KINDS.RANGE }>;
 
 /**
  * Buckets a range touches, counted as the plugin counts them
@@ -42,7 +53,7 @@ export const bucketCount = (interval: HistoryInterval, start: number, end: numbe
  * The recent window always fits, since it asks for a bucket count.
  */
 export const intervalsFor = (window: HistoryWindow): HistoryInterval[] =>
-  window.kind === "recent"
+  window.kind === HISTORY_WINDOW_KINDS.RECENT
     ? [...HISTORY_INTERVALS]
     : HISTORY_INTERVALS.filter(
         (interval) => bucketCount(interval, window.start, window.end) <= HISTORY_MAX_POINTS,
@@ -57,11 +68,9 @@ export const fitInterval = (window: HistoryWindow, preferred: HistoryInterval): 
     : (fitting[0] ?? HISTORY_INTERVALS.at(-1) ?? preferred);
 };
 
-const DAY_MS = 24 * 60 * MINUTE_MS;
-
 /** Whether the window spans more than a day; the recent window shows the latest buckets only. */
 export const spansDays = (window: HistoryWindow): boolean =>
-  window.kind === "range" && window.end - window.start > DAY_MS;
+  window.kind === HISTORY_WINDOW_KINDS.RANGE && window.end - window.start > ONE_DAY_MS;
 
 /** Where a series comes from: a container, and optionally one of its racks. */
 export type HistoryScope = { containerId: string; rackId: string | undefined };
@@ -179,7 +188,7 @@ export const defaultRangeWindow = (now: number): RangeWindow => {
   from.setHours(0, 0, 0, 0);
   const to = new Date(now);
   to.setHours(23, 59, 59, 999);
-  return { kind: "range", start: from.getTime(), end: to.getTime() };
+  return { kind: HISTORY_WINDOW_KINDS.RANGE, start: from.getTime(), end: to.getTime() };
 };
 
 /**
@@ -191,5 +200,9 @@ export const toRangeWindow = (from: Date, to: Date, now: number): RangeWindow =>
   start.setHours(0, 0, 0, 0);
   const end = new Date(to);
   end.setHours(23, 59, 59, 999);
-  return { kind: "range", start: start.getTime(), end: Math.min(end.getTime(), now) };
+  return {
+    kind: HISTORY_WINDOW_KINDS.RANGE,
+    start: start.getTime(),
+    end: Math.min(end.getTime(), now),
+  };
 };

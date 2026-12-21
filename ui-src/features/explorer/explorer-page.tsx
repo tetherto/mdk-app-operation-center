@@ -1,4 +1,5 @@
 import {
+  type DataTableSortingState,
   ErrorCard,
   Spinner,
   Tabs,
@@ -6,13 +7,14 @@ import {
   TabsList,
   TabsTrigger,
 } from "@tetherto/mdk-react-devkit";
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { containerDetailLink } from "../../app-routes";
 import { Page } from "../../components/page";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { usePageFor } from "../../lib/use-page-for";
+import { VIEW_STATUS } from "../../lib/view-status";
 import { explorerFiltersReducer, filterOf, INITIAL_EXPLORER_FILTERS } from "./explorer-filters";
 import {
   type ContainerOption,
@@ -21,8 +23,9 @@ import {
   pageOf,
   type RackExplorerRow,
 } from "./explorer-shape";
+import { sortKey, sortRackRows, toMinerSort } from "./explorer-sort";
 import { ExplorerTableFooter } from "./explorer-table-footer";
-import { SEARCH_PLACEHOLDERS, TABS } from "./explorer-tabs";
+import { type Tab, SEARCH_PLACEHOLDERS, TABS } from "./explorer-tabs";
 import { ExplorerToolbar } from "./explorer-toolbar";
 import { MinersTab } from "./miners-tab";
 import { RacksTable } from "./racks-table";
@@ -37,6 +40,12 @@ const SEARCH_DEBOUNCE_MS = 300;
 const filterKey = ({ search, containerId }: ExplorerFilter) =>
   JSON.stringify([search, containerId ?? null]);
 
+/** Each tab sorts on its own, as each has its own columns; neither starts sorted. */
+const NO_SORTING: Record<Tab, DataTableSortingState> = {
+  [TABS.RACKS]: [],
+  [TABS.MINERS]: [],
+};
+
 type ExplorerTabsProps = {
   racks: RackExplorerRow[];
   containers: ContainerOption[];
@@ -47,23 +56,37 @@ const ExplorerTabs = ({ racks: allRacks, containers, containerNames }: ExplorerT
   const navigate = useNavigate();
   const [tab, setTab] = useExplorerTab();
   const [filters, dispatch] = useReducer(explorerFiltersReducer, INITIAL_EXPLORER_FILTERS);
+  const [sorting, setSorting] = useState(NO_SORTING);
   const filter = filterOf(filters, tab);
   const racksFilter = filterOf(filters, TABS.RACKS);
 
   // Only the typed search waits; a picked container applies at once.
   const search = useDebouncedValue(filterOf(filters, TABS.MINERS).search, SEARCH_DEBOUNCE_MS);
   const minersFilter: ExplorerFilter = { search, containerId: filters.containerId };
+  const minersSort = toMinerSort(sorting[TABS.MINERS]);
 
-  // Each table goes back to its first page when the filter it shows changes:
-  // the miners one only once the debounced search is the one fetched.
-  const [racksPage, setRacksPage] = usePageFor(filterKey(racksFilter));
-  const [minersPage, setMinersPage] = usePageFor(filterKey(minersFilter));
+  // Each table goes back to its first page when the list it pages through
+  // changes — a new filter, or a new order — so page 1 is always the top of
+  // what is on screen. The miners one waits for the debounced search to be the
+  // one fetched.
+  const [racksPage, setRacksPage] = usePageFor(
+    `${filterKey(racksFilter)}|${sortKey(sorting[TABS.RACKS])}`,
+  );
+  const [minersPage, setMinersPage] = usePageFor(
+    `${filterKey(minersFilter)}|${sortKey(sorting[TABS.MINERS])}`,
+  );
 
-  const racks = filterRackRows(allRacks, racksFilter);
-  const csvExport = useExplorerExport({ tab, racks, minersFilter, containerNames });
+  // Sorted before paging, so a sorted column orders every rack the filter kept
+  // and not the ten on screen; the export takes the same rows.
+  const racks = sortRackRows(filterRackRows(allRacks, racksFilter), sorting[TABS.RACKS]);
+  const rowsExport = useExplorerExport({ tab, racks, minersFilter, minersSort, containerNames });
 
   const handleFilterChange = (next: ExplorerFilter) => {
     dispatch({ tab, filter: next });
+  };
+
+  const handleSortingChange = (sorted: Tab) => (next: DataTableSortingState) => {
+    setSorting((current) => ({ ...current, [sorted]: next }));
   };
 
   const openContainer = ({ containerId }: { containerId: string }) => {
@@ -82,14 +105,18 @@ const ExplorerTabs = ({ racks: allRacks, containers, containerNames }: ExplorerT
           containers={containers}
           searchPlaceholder={SEARCH_PLACEHOLDERS[tab]}
           onFilterChange={handleFilterChange}
-          onExport={csvExport.exportCsv}
-          exporting={csvExport.exporting}
+          onExport={rowsExport.exportRows}
         />
-        {csvExport.error === undefined ? null : (
-          <ErrorCard title="Export failed" error={csvExport.error} />
+        {rowsExport.error === undefined ? null : (
+          <ErrorCard title="Export failed" error={rowsExport.error} />
         )}
         <TabsContent value={TABS.RACKS}>
-          <RacksTable rows={pageOf(racks, racksPage, PAGE_SIZE)} onRowClick={openContainer} />
+          <RacksTable
+            rows={pageOf(racks, racksPage, PAGE_SIZE)}
+            sorting={sorting[TABS.RACKS]}
+            onSortingChange={handleSortingChange(TABS.RACKS)}
+            onRowClick={openContainer}
+          />
           <ExplorerTableFooter
             page={racksPage}
             pageSize={PAGE_SIZE}
@@ -103,6 +130,9 @@ const ExplorerTabs = ({ racks: allRacks, containers, containerNames }: ExplorerT
             containerNames={containerNames}
             page={minersPage}
             pageSize={PAGE_SIZE}
+            sorting={sorting[TABS.MINERS]}
+            sort={minersSort}
+            onSortingChange={handleSortingChange(TABS.MINERS)}
             onPageChange={setMinersPage}
             onRowClick={openContainer}
           />
@@ -118,11 +148,11 @@ export const ExplorerPage = () => {
 
   return (
     <Page title="Explorer">
-      {view.status === "loading" ? <Spinner type="circle" /> : null}
-      {view.status === "error" ? (
+      {view.status === VIEW_STATUS.LOADING ? <Spinner type="circle" /> : null}
+      {view.status === VIEW_STATUS.ERROR ? (
         <ErrorCard title="Could not load the containers" error={view.message} />
       ) : null}
-      {view.status === "ready" ? (
+      {view.status === VIEW_STATUS.READY ? (
         <ExplorerTabs
           racks={view.racks}
           containers={view.containers}

@@ -1,8 +1,8 @@
 import { useMdkApp, useQuery } from "@tetherto/mdk-react-adapter";
+import { mdkFetchParsed } from "@tetherto/mdk-ui-foundation";
 
 import { type SiteConfig, siteConfigSchema } from "../../api/contract";
 import { QUERY_KEYS } from "../../api/query-keys";
-import { getParsed } from "../../api/request";
 import { API_ROUTES } from "../../api/routes";
 
 /**
@@ -15,7 +15,7 @@ export const useSiteConfig = (): SiteConfig | undefined => {
 
   const query = useQuery({
     queryKey: QUERY_KEYS.config(url),
-    queryFn: () => getParsed(url, siteConfigSchema),
+    queryFn: () => mdkFetchParsed(url, (body) => siteConfigSchema.parse(body)),
     staleTime: Number.POSITIVE_INFINITY,
   });
 

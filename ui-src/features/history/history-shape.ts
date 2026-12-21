@@ -1,33 +1,20 @@
-import { CHART_COLORS, type LineChartCardData } from "@tetherto/mdk-react-devkit";
-
-import type { History, HistoryPoint } from "../../api/contract";
 import {
+  CHART_COLORS,
+  computeStats,
   DISPLAY_FRACTION_DIGITS,
-  DISPLAY_UNITS,
   formatFixed,
+  formatMinMaxAvg,
+  type LineChartCardData,
   roundTo,
   thsToPhs,
+  UNITS,
   wToMw,
-} from "../../lib/units";
+} from "@tetherto/mdk-react-devkit";
 
-const HASHRATE_DIGITS = DISPLAY_FRACTION_DIGITS.HASHRATE;
-const POWER_DIGITS = DISPLAY_FRACTION_DIGITS.POWER;
+import type { History, HistoryPoint } from "../../api/contract";
 
-/** Min, max and average of a series, or undefined for an empty one. */
-export const seriesStats = (
-  values: number[],
-): { min: number; max: number; avg: number } | undefined => {
-  if (values.length === 0) return undefined;
-  let min = Number.POSITIVE_INFINITY;
-  let max = Number.NEGATIVE_INFINITY;
-  let sum = 0;
-  for (const value of values) {
-    if (value < min) min = value;
-    if (value > max) max = value;
-    sum += value;
-  }
-  return { min, max, avg: sum / values.length };
-};
+const HASHRATE_DIGITS = DISPLAY_FRACTION_DIGITS.HASHRATE_PH;
+const POWER_DIGITS = DISPLAY_FRACTION_DIGITS.POWER_MW;
 
 type ChartPoint = { x: number; y: number | null };
 
@@ -56,19 +43,18 @@ const toChartPoints = (
 const valuesOf = (points: ChartPoint[]): number[] =>
   points.flatMap((point) => (point.y === null ? [] : [point.y]));
 
+/** The footer's min, max and average in the display unit; an empty series has none. */
 const footerOf = (
   values: number[],
   unit: string,
   fractionDigits: number,
-): LineChartCardData["minMaxAvg"] => {
-  const stats = seriesStats(values);
-  if (stats === undefined) return undefined;
-  return {
-    min: `${formatFixed(stats.min, fractionDigits)} ${unit}`,
-    max: `${formatFixed(stats.max, fractionDigits)} ${unit}`,
-    avg: `${formatFixed(stats.avg, fractionDigits)} ${unit}`,
-  };
-};
+): LineChartCardData["minMaxAvg"] =>
+  values.length === 0
+    ? undefined
+    : formatMinMaxAvg(
+        computeStats(values),
+        (value) => `${formatFixed(value, fractionDigits)} ${unit}`,
+      );
 
 const latestOf = (values: number[]): number | undefined => values.at(-1);
 
@@ -87,15 +73,20 @@ export const scopeKindOf = (query: {
 };
 
 const HASHRATE_LABELS: Record<HistoryScopeKind, string> = {
-  [HISTORY_SCOPES.SITE]: "Site hash rate",
-  [HISTORY_SCOPES.CONTAINER]: "Container hash rate",
-  [HISTORY_SCOPES.RACK]: "Rack hash rate",
+  [HISTORY_SCOPES.SITE]: "Site Hash Rate",
+  [HISTORY_SCOPES.CONTAINER]: "Container Hash Rate",
+  [HISTORY_SCOPES.RACK]: "Rack Hash Rate",
 };
 
+/**
+ * History is sampled from the miners' own readings, not from the meters, so
+ * the site series says whose consumption it is: the site's own total, which
+ * the header and Site Efficiency show, is the larger figure.
+ */
 const POWER_LABELS: Record<HistoryScopeKind, string> = {
-  [HISTORY_SCOPES.SITE]: "Total consumption",
-  [HISTORY_SCOPES.CONTAINER]: "Container consumption",
-  [HISTORY_SCOPES.RACK]: "Rack consumption",
+  [HISTORY_SCOPES.SITE]: "Miners Consumption",
+  [HISTORY_SCOPES.CONTAINER]: "Container Consumption",
+  [HISTORY_SCOPES.RACK]: "Rack Consumption",
 };
 
 /**
@@ -122,7 +113,7 @@ export const toHashrateChart = (
   if (latest !== undefined)
     siteDataset.currentValue = {
       value: formatFixed(latest, HASHRATE_DIGITS),
-      unit: DISPLAY_UNITS.HASHRATE,
+      unit: UNITS.HASHRATE_PH_S,
     };
 
   const data: LineChartCardData = {
@@ -131,18 +122,18 @@ export const toHashrateChart = (
     datasets: [
       siteDataset,
       {
-        label: "Nominal hash rate",
+        label: "Nominal Hash Rate",
         borderColor: CHART_COLORS.grey,
         lineStyle: "dashed",
         data: site.map((point) => ({ x: point.x, y: nominalPhs })),
         currentValue: {
           value: formatFixed(nominalPhs, HASHRATE_DIGITS),
-          unit: DISPLAY_UNITS.HASHRATE,
+          unit: UNITS.HASHRATE_PH_S,
         },
       },
     ],
   };
-  const footer = footerOf(values, DISPLAY_UNITS.HASHRATE, HASHRATE_DIGITS);
+  const footer = footerOf(values, UNITS.HASHRATE_PH_S, HASHRATE_DIGITS);
   if (footer !== undefined) data.minMaxAvg = footer;
   return data;
 };
@@ -163,14 +154,14 @@ export const toPowerChart = (
     data: series,
   };
   if (latest !== undefined)
-    dataset.currentValue = { value: formatFixed(latest, POWER_DIGITS), unit: DISPLAY_UNITS.POWER };
+    dataset.currentValue = { value: formatFixed(latest, POWER_DIGITS), unit: UNITS.POWER_MW };
 
   const data: LineChartCardData = {
     yTicksFormatter: (value) => formatFixed(value, POWER_DIGITS),
     priceFormatter: (value) => formatFixed(value, POWER_DIGITS),
     datasets: [dataset],
   };
-  const footer = footerOf(values, DISPLAY_UNITS.POWER, POWER_DIGITS);
+  const footer = footerOf(values, UNITS.POWER_MW, POWER_DIGITS);
   if (footer !== undefined) data.minMaxAvg = footer;
   return data;
 };

@@ -2,14 +2,28 @@
 
 /**
  * Indexes over a validated layout (see ./layout.js): what sits where. Built
- * once at boot; pure lookups, no I/O. Device order is the layout's order
- * (container, rack, socket), which is the order the miners list uses.
+ * once at boot; pure lookups, no I/O.
+ *
+ * Devices are in the site's physical order: the layout's containers, each
+ * container's racks by name and each rack's sockets by position, both in
+ * natural order (./order.js). A layout's list order is not positional data —
+ * `name` and `position` are — and an operator's export or a generated layout
+ * may list them in any order, so the app puts them back in the order a person
+ * walks them in. That order is what the racks list, the socket grid, the
+ * miners list and its CSV all show. Containers keep the layout's own order:
+ * they are the operator's grouping, not a position.
+ *
  * `meterIds` holds every meter to read: the site meter, if any, then the
  * containers' meters. `envIds` holds every env device to read, once each:
  * containers may share one (a site sensor).
  */
+const { compareText } = require("./order");
+
 /** One PDU socket of a container, as layout sockets and PDU readings are matched. */
 const pduSocketKey = (pdu, socket) => `${pdu} / ${socket}`;
+
+const byName = (a, b) => compareText(a.name, b.name);
+const byPosition = (a, b) => compareText(a.position, b.position);
 
 function createTopology(layout) {
   const containers = [];
@@ -27,8 +41,8 @@ function createTopology(layout) {
 
   for (const container of layout.containers) {
     const racks = [];
-    for (const rack of container.racks) {
-      const sockets = rack.sockets.map((socket) => ({
+    for (const rack of [...container.racks].sort(byName)) {
+      const sockets = [...rack.sockets].sort(byPosition).map((socket) => ({
         position: socket.position,
         deviceId: socket.deviceId,
         // The PDU socket feeding it on the container's device; both null when unmapped.
@@ -85,6 +99,8 @@ function createTopology(layout) {
     rackById,
     deviceById,
     minerIds,
+    /** Where each miner sits in `minerIds`, so the miners route can sort by position in one lookup. */
+    minerOrder: new Map(minerIds.map((id, index) => [id, index])),
     meterIds,
     envIds: [...envIds],
     /** The meter of the whole site (cooling included); null when the layout names none. */

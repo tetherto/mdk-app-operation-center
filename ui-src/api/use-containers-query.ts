@@ -1,8 +1,8 @@
 import { useMdkApp, useQuery } from "@tetherto/mdk-react-adapter";
+import { mdkFetchParsed } from "@tetherto/mdk-ui-foundation";
 
 import { containersSchema } from "./contract";
 import { QUERY_KEYS } from "./query-keys";
-import { getParsed } from "./request";
 import { API_ROUTES } from "./routes";
 
 const CONTAINERS_REFETCH_MS = 30_000;
@@ -16,7 +16,7 @@ export const useContainersQuery = () => {
   const url = apiUrl(API_ROUTES.CONTAINERS);
   const query = useQuery({
     queryKey: QUERY_KEYS.live("containers", url),
-    queryFn: () => getParsed(url, containersSchema),
+    queryFn: () => mdkFetchParsed(url, (body) => containersSchema.parse(body)),
     refetchInterval: CONTAINERS_REFETCH_MS,
   });
   return { query, url };

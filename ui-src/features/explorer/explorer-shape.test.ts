@@ -5,6 +5,7 @@ import {
   filterRackRows,
   pageOf,
   type RackExplorerRow,
+  toContainerOptions,
   toMinerRow,
   toRackRows,
 } from "./explorer-shape";
@@ -103,6 +104,15 @@ describe("toRackRows", () => {
     const [row] = toRackRows([createContainer({ racks: [createRack({ hashrateThs: 0 })] })]);
 
     expect(row?.efficiencyWPerThs).toBeUndefined();
+  });
+});
+
+describe("container names", () => {
+  it("reads a container named by its id as Site Overview does, in the filter and the rack rows", () => {
+    const containers = [createContainer({ id: "group-1", name: "group-1" })];
+
+    expect(toContainerOptions(containers)).toEqual([{ id: "group-1", name: "Group 1" }]);
+    expect(toRackRows(containers)[0]?.containerName).toBe("Group 1");
   });
 });
 

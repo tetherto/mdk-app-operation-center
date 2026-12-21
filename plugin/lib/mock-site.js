@@ -1,6 +1,7 @@
 "use strict";
 
 const aggregate = require("./aggregate");
+const { buildInfo } = require("./build-info");
 const { bucketStarts } = require("./history-window");
 const { createTopology, pduSocketKey } = require("./topology");
 
@@ -14,6 +15,14 @@ const { createTopology, pduSocketKey } = require("./topology");
  * contract test parses each one with its schema. The site is described by a
  * layout (the same shape the app config takes) and read through ./aggregate.js,
  * exactly as the worker site is, so both agree on every total.
+ *
+ * The layout is this file's own: `mock: true` ignores the `layout` in the app
+ * config, so nothing an operator writes there reaches the mock. It gives every
+ * container a meter and the site none, so Site Efficiency always takes the
+ * container-meters path here — `siteMeter` is null, the total is their sum, and
+ * nothing is ever "Not metered". The site meter's own paths (a reading, and a
+ * meter that reports nothing) need a real stack: `dev/mdk.yaml` maps one as
+ * `siteMeterDeviceId`.
  */
 
 const CONTAINERS = [
@@ -230,7 +239,10 @@ function createMockSite({
     for (const miner of miners.values()) snapshot.miners.set(miner.id, toMiner(miner, ts));
     for (const container of topology.containers) {
       const { powerW } = aggregate.totals(aggregate.minersOf(snapshot, container.minerIds));
-      snapshot.meters.set(container.meterDeviceId, { powerW: powerW * METER_OVERHEAD });
+      snapshot.meters.set(container.meterDeviceId, {
+        powerW: powerW * METER_OVERHEAD,
+        online: true,
+      });
       // The PDU powers every socket but an empty one and an unreachable miner's.
       const sockets = new Map();
       for (const socket of container.racks.flatMap((rack) => rack.sockets)) {
@@ -252,7 +264,7 @@ function createMockSite({
   }
 
   return {
-    config: () => ({ siteName, commandsEnabled, downloadUrl }),
+    config: () => ({ siteName, commandsEnabled, downloadUrl, app: buildInfo }),
 
     summary(ts = Date.now()) {
       return aggregate.siteSummary(topology, snapshotAt(ts));
