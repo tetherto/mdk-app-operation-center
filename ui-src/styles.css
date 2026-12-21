@@ -118,6 +118,11 @@
   gap: 24px;
 }
 
+.op-centre-lite-dashboard .op-centre-lite-history {
+  padding-top: 20px;
+  border-top: 1px solid var(--op-centre-lite-control-line);
+}
+
 .op-centre-lite-site-overview {
   display: grid;
   /* Never wider than the page: on a phone a card takes the whole row. */
@@ -126,193 +131,32 @@
 }
 
 /*
- * A Site Overview card as the design draws it: a plain panel, its sections
- * ruled off (name and power, controls, efficiency and hash rate, racks, status).
+ * Cards in a row stretch to the tallest, but the devkit's card is a block, so
+ * the extra height gathered under the status tiles: a card with fewer racks
+ * ended its tiles higher than its neighbour's. The body takes the card's spare
+ * height and the tiles sit at its foot, so every card in a row ends its tiles
+ * on the same line, however many racks its table lists. MDK friction: devkit
+ * container-card sets no flex on .mdk-card / .mdk-container-card__body.
  */
-.op-centre-lite-container-card.mdk-card {
-  padding: 0;
-  border: 1px solid var(--op-centre-lite-line);
-  border-radius: 0;
-  background: var(--op-centre-lite-panel-bg);
-  cursor: pointer;
-  /* Square, as the design draws it. The devkit card cuts its top-left corner, and the line it draws across that cut is hidden below, which left the corner with no border. */
-  clip-path: none;
-}
-
-.op-centre-lite-container-card.mdk-card::before {
-  display: none;
-}
-
-.op-centre-lite-container-card.mdk-card:hover {
-  border-color: rgba(255, 255, 255, 0.25);
-}
-
-.op-centre-lite-container-card__header.mdk-card__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 0;
-  padding: 13px 15px 11px;
-  border-bottom: 1px solid var(--op-centre-lite-line);
-}
-
-.op-centre-lite-container-card__header .mdk-typography {
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
-}
-
-.op-centre-lite-container-card__header .mdk-typography--secondary {
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-container-card__body.mdk-card__body {
+.op-centre-lite-site-overview .mdk-container-card {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 0;
+  /* Rack rows are a summary, not rows to pick: no hover, as the design draws them. */
+  --mdk-table-body-hover-bg: transparent;
 }
 
-.op-centre-lite-container-card__body > * {
-  padding: 16px 15px;
+.op-centre-lite-site-overview .mdk-container-card__body {
+  flex: 1;
 }
 
-.op-centre-lite-container-card__body > * + * {
-  border-top: 1px solid var(--op-centre-lite-line);
+.op-centre-lite-site-overview .mdk-miners-activity-chart__root {
+  margin-top: auto;
 }
 
-.op-centre-lite-container-card__controls,
-.op-centre-lite-container-card__metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px;
-}
-
-.op-centre-lite-container-card__metric {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  align-items: baseline;
-}
-
-.op-centre-lite-container-card__metric .mdk-typography {
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 400;
-  color: #fff;
-}
-
-.op-centre-lite-container-card__metric .mdk-typography--secondary {
-  color: var(--op-centre-lite-dim);
-}
-
-/* The rack table: a bordered box, a dark 11px bold header and 32px rows. */
-.op-centre-lite-container-card .mdk-table__content-section {
-  border: 1px solid var(--op-centre-lite-line);
-}
-
-.op-centre-lite-rack-table th,
-.op-centre-lite-rack-table td {
-  height: auto;
-  padding: 7px 12px;
-  white-space: nowrap;
-}
-
-.op-centre-lite-rack-table thead tr th {
-  background: var(--op-centre-lite-control-bg);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-rack-table tbody td {
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.op-centre-lite-rack-table tbody td:first-child {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.op-centre-lite-rack-table .mdk-table-header-sort {
-  display: none;
-}
-
-/* Status tiles in the design's colours (Site Overview frame): label over count, 38px tall. */
-.op-centre-lite-container-card .mdk-miners-activity-chart__root--tiles {
-  gap: 4px;
-}
-
-/* The devkit sets each tile's colours inline, so these need !important to apply. */
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile {
-  --op-centre-lite-tile: 107, 114, 128;
-  --op-centre-lite-tile-alpha: 0.2;
-  height: 38px;
-  padding: 4px 0;
-  border: 0;
-  border-radius: 0;
-  background: rgba(var(--op-centre-lite-tile), var(--op-centre-lite-tile-alpha)) !important;
-  color: rgb(var(--op-centre-lite-tile)) !important;
-}
-
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(2) {
-  --op-centre-lite-tile: 239, 68, 68;
-}
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(3) {
-  --op-centre-lite-tile: 59, 130, 246;
-}
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(4) {
-  --op-centre-lite-tile: 110, 231, 183;
-}
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(6) {
-  --op-centre-lite-tile: 58, 255, 242;
-}
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(7) {
-  --op-centre-lite-tile: 245, 158, 11;
-}
-
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(5) {
-  --op-centre-lite-tile: 114, 245, 158;
-  --op-centre-lite-tile-alpha: 0.1;
-}
-
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile:nth-child(6) {
-  --op-centre-lite-tile-alpha: 0.1;
-}
-
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile-label,
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile-value {
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 13px;
-  color: inherit !important;
-}
-
-.op-centre-lite-container-card .mdk-miners-activity-chart__tile-label {
-  text-transform: capitalize;
-}
-
-/* The whole card is the click target: rack rows get no hover state or pointer of their own. */
-.op-centre-lite-rack-table .mdk-table__body-row,
-.op-centre-lite-rack-table .mdk-table__body-row:hover,
-.op-centre-lite-rack-table .mdk-table__body-row:hover > td {
-  background: transparent;
-  cursor: inherit;
-}
-
-.op-centre-lite-container-card__title {
-  color: inherit;
+/* The title links to the container like the rest of the card: no underline on hover. */
+.op-centre-lite-site-overview .mdk-container-card__title,
+.op-centre-lite-site-overview .mdk-container-card__title:hover {
   text-decoration: none;
-}
-
-.op-centre-lite-container-card__title:hover,
-.op-centre-lite-container-card__title:focus-visible {
-  text-decoration: underline;
 }
 
 .op-centre-lite-explorer {
@@ -343,6 +187,26 @@
   height: auto;
   padding: 13px 16px;
   white-space: nowrap;
+}
+
+/*
+ * The devkit reserves the sort arrow's width so a header does not shift
+ * sideways, but not its height: its arrow is 24px against this table's 12px
+ * header line, so the row grew by 11px the moment a column became sorted and
+ * the whole table jumped down. Sizing the arrow under that line, and centring
+ * it in a flex slot instead of sitting it on the text baseline (where the room
+ * left for descenders made the row taller still), leaves the header's text to
+ * set the row height: it measures the same sorted or not. MDK friction: devkit
+ * data-table/styles.scss sets min-width on .mdk-table-header-sort, not height.
+ */
+.op-centre-lite-explorer__table thead .mdk-table-header-sort {
+  display: flex;
+  align-items: center;
+}
+
+.op-centre-lite-explorer__table thead .mdk-table-header-sort svg {
+  width: 16px;
+  height: 16px;
 }
 
 .op-centre-lite-explorer__table thead tr th {
@@ -400,14 +264,13 @@
   margin-top: 16px;
 }
 
-/* Read by screen readers, not shown. */
-.op-centre-lite-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/*
+ * "Showing 1-8 of 8" in the pagination's own grey (#ffffff80), as MOS shows it.
+ * The token is the devkit's; the fallback holds until the devkit pagination
+ * renders the total text itself.
+ */
+.op-centre-lite-explorer__total {
+  color: var(--mdk-pagination-text, #ffffff80);
 }
 
 /* Site Efficiency, as the design lays it out (Figma "Operation Center Lite - Site Efficiency"). */
@@ -432,7 +295,7 @@
   gap: 12px;
 }
 
-/* The three KPIs share one row down to tablet width, instead of leaving the third alone on a second row. */
+/* The KPIs share one row down to tablet width, then wrap into pairs: site beside miners. */
 .op-centre-lite-site-efficiency__kpis {
   grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
 }
@@ -693,18 +556,10 @@
 }
 
 /*
- * Each detail legend entry is a <button>, and buttons take the browser's UI
- * font (Arial) instead of inheriting, so the legend was the one non-monospace
- * text in the chart cards. Inherit the page font like the title and footer.
- */
-.op-centre-lite-page .mdk-detail-legend__item {
-  font-family: inherit;
-}
-
-/*
  * Chart cards, as the design draws them (Dashboard and the container's Charts
- * tab): an 18px title, each series' current value large under its key and
- * label, the first series' in orange, and the footer's labels dimmed.
+ * tab): an 18px title, and each series' current value large under its key and
+ * label, the first series' in orange. The min / max / avg footer keeps the
+ * devkit's own colours.
  */
 .op-centre-lite-history .mdk-chart-container__title {
   font-size: 18px;
@@ -760,46 +615,6 @@
   color: var(--mdk-color-white-5);
 }
 
-.op-centre-lite-legend-key {
-  display: block;
-  width: 8px;
-  height: 8px;
-  background: currentColor;
-}
-
-.op-centre-lite-legend-key[data-line="dashed"] {
-  width: 12px;
-  height: 0;
-  border-top: 2px dashed currentColor;
-  background: none;
-}
-
-.op-centre-lite-history .mdk-min-max-avg__label {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--mdk-color-white-5);
-}
-
-.op-centre-lite-history .mdk-min-max-avg__value {
-  font-size: 12px;
-  color: #fff;
-}
-
-.op-centre-lite-history .mdk-min-max-avg {
-  gap: 32px;
-}
-
-/* A history chart loading a new interval: the previous chart dims under a loader (history-chart-card.tsx). */
-.op-centre-lite-history {
-  position: relative;
-  min-width: 0;
-}
-
-.op-centre-lite-history[data-stale="true"] .mdk-line-chart-card {
-  opacity: 0.4;
-  transition: opacity 120ms ease-out;
-}
-
 /*
  * The window toggle as the design draws it: one outlined strip on the dark
  * background, split by dividers, rather than a box around each option. The
@@ -828,6 +643,25 @@
   color: var(--mdk-color-white);
 }
 
+/* A dashed series' legend key: a dash, as its line is drawn (history-chart-card.tsx). */
+.op-centre-lite-legend-dash {
+  display: block;
+  width: 12px;
+  height: 0;
+  border-top: 2px dashed currentColor;
+}
+
+/* A history chart loading a new interval: the previous chart dims under a loader (history-chart-card.tsx). */
+.op-centre-lite-history {
+  position: relative;
+  min-width: 0;
+}
+
+.op-centre-lite-history[data-stale="true"] .mdk-line-chart-card {
+  opacity: 0.4;
+  transition: opacity 120ms ease-out;
+}
+
 .op-centre-lite-history__loader {
   position: absolute;
   inset: 0;
@@ -852,8 +686,6 @@
   --op-centre-lite-line: rgba(255, 255, 255, 0.1);
   --op-centre-lite-control-line: rgba(255, 255, 255, 0.2);
   --op-centre-lite-dim: rgba(255, 255, 255, 0.5);
-  --op-centre-lite-socket-on: #2c5b3c;
-  --op-centre-lite-socket-off: rgba(255, 255, 255, 0.13);
   /* Status colours, as the design's legend keys them. */
   --op-centre-lite-state-offline: 107, 114, 128;
   --op-centre-lite-state-error: 239, 68, 68;
@@ -925,57 +757,10 @@
   margin-top: 25px;
 }
 
-.op-centre-lite-detail .op-centre-lite-demo-banner + .mdk_tabs__content .op-centre-lite-detail-body,
-.op-centre-lite-detail .op-centre-lite-demo-banner + .mdk_tabs__content .op-centre-lite-charts {
-  margin-top: 24px;
-}
-
 @media (max-width: 1280px) {
   .op-centre-lite-detail-body {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.op-centre-lite-workbench {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 17px 25px 25px;
-  border: 1px solid var(--op-centre-lite-line);
-  background: var(--op-centre-lite-panel-bg);
-  min-width: 0;
-}
-
-.op-centre-lite-workbench__head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 52px;
-}
-
-.op-centre-lite-workbench__efficiency {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.op-centre-lite-workbench__label {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.op-centre-lite-workbench__value {
-  font-size: 18px;
-  line-height: 24px;
-  color: #fff;
-}
-
-.op-centre-lite-workbench__actions,
-.op-centre-lite-workbench__tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
 }
 
 /* The design's outlined control: Zoom In, Print, Select All, Download Logs. */
@@ -1004,323 +789,6 @@
   color: rgb(var(--op-centre-lite-orange));
 }
 
-/* The grid scrolls inside its frame, as the design's 600px window onto the racks. */
-.op-centre-lite-workbench__grid {
-  height: 600px;
-  overflow: auto;
-  border: 1px solid var(--op-centre-lite-line);
-  background: var(--op-centre-lite-control-bg);
-}
-
-.op-centre-lite-socket-grid {
-  display: flex;
-  gap: 50px;
-  width: max-content;
-  min-width: 100%;
-  padding: 40px 17px 17px;
-}
-
-.op-centre-lite-socket-grid[data-ordered="true"] {
-  display: block;
-  width: auto;
-}
-
-.op-centre-lite-socket-grid[data-ordered="true"] .op-centre-lite-socket-grid__sockets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 106px);
-}
-
-.op-centre-lite-socket-grid__rack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 140px;
-  padding: 7px 16px 16px;
-  border: 1px solid var(--op-centre-lite-line);
-  background: var(--op-centre-lite-panel-bg);
-}
-
-.op-centre-lite-socket-grid__rack-name {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 16px;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.op-centre-lite-socket-grid__sockets {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* A socket: tinted in its miner's status colour, its position on a strip that shows the socket's power. */
-.op-centre-lite-socket {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-offline);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 106px;
-  height: 58px;
-  padding: 7px 0 0;
-  border: 1px solid transparent;
-  border-radius: 0;
-  background: rgba(var(--op-centre-lite-socket-rgb), 0.1);
-  color: rgb(var(--op-centre-lite-socket-rgb));
-  font: inherit;
-  font-size: 10px;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.op-centre-lite-socket[data-state="error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-error);
-}
-
-.op-centre-lite-socket[data-state="sleep"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-sleep);
-}
-
-.op-centre-lite-socket[data-state="normal"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-normal);
-}
-
-.op-centre-lite-socket[data-state="low"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-low);
-}
-
-.op-centre-lite-socket[data-state="high"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-high);
-}
-
-.op-centre-lite-socket[data-state="mining-error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-mining-error);
-}
-
-.op-centre-lite-socket[data-state="empty"] {
-  border-color: var(--op-centre-lite-line);
-  background: var(--op-centre-lite-panel-bg);
-  cursor: default;
-}
-
-.op-centre-lite-socket[aria-pressed="true"] {
-  border-color: rgb(var(--op-centre-lite-socket-rgb));
-}
-
-.op-centre-lite-socket:focus-visible {
-  outline: 2px solid rgb(var(--op-centre-lite-orange));
-  outline-offset: 1px;
-}
-
-.op-centre-lite-socket__lines {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  line-height: 13px;
-}
-
-/* One line (power %, a heatmap value) sits where the design centres it. */
-.op-centre-lite-socket__lines:has(> :only-child) {
-  padding-top: 7px;
-}
-
-.op-centre-lite-socket__position {
-  position: absolute;
-  bottom: 4px;
-  left: 6px;
-  right: 6px;
-  height: 14px;
-  line-height: 14px;
-  background: var(--op-centre-lite-socket-on);
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.op-centre-lite-socket[data-power="off"] .op-centre-lite-socket__position {
-  background: var(--op-centre-lite-socket-off);
-}
-
-/* No PDU reading: an outline, not a fill, so it reads as neither on nor off. */
-.op-centre-lite-socket[data-power="unknown"] .op-centre-lite-socket__position {
-  background: transparent;
-  outline: 1px dashed var(--op-centre-lite-control-line);
-  outline-offset: -1px;
-}
-
-/* An empty socket keeps its strip only when the PDU reports it on or off. */
-.op-centre-lite-socket[data-state="empty"] .op-centre-lite-socket__position {
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-socket[data-state="empty"][data-power="unknown"] .op-centre-lite-socket__position {
-  outline: none;
-}
-
-/* Heatmap colours (heatmap-shape.ts): the tile takes its place on the scale in full, over the status tint. */
-/* data-heat is the ink its value reads in; "none" (no reading) takes the fallback grey. */
-.op-centre-lite-socket[data-heat] {
-  background: var(--op-centre-lite-heat, #4a4644);
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.op-centre-lite-socket[data-heat="dark"] {
-  color: #11100f;
-}
-
-.op-centre-lite-socket[data-heat="none"] {
-  color: var(--op-centre-lite-dim);
-}
-
-/* The heatmap has no power keys, so a tile's position strip is the design's plain dark one. */
-.op-centre-lite-socket[data-heat] .op-centre-lite-socket__position {
-  background: rgba(14, 14, 14, 0.45);
-}
-
-/* The key under the grid. */
-.op-centre-lite-workbench__legend {
-  padding: 16px;
-  border: 1px solid var(--op-centre-lite-line);
-  background: var(--op-centre-lite-control-bg);
-}
-
-.op-centre-lite-socket-legend {
-  display: grid;
-  /* Five keys a row as the design sets them; the last column fits "Mining with Error". */
-  grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
-  gap: 16px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.op-centre-lite-socket-legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: 12px;
-  line-height: 12px;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-socket-legend__swatch {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-offline);
-  position: relative;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  background: rgb(var(--op-centre-lite-socket-rgb));
-}
-
-.op-centre-lite-socket-legend__swatch[data-state="error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-error);
-}
-.op-centre-lite-socket-legend__swatch[data-state="sleep"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-sleep);
-}
-.op-centre-lite-socket-legend__swatch[data-state="normal"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-normal);
-}
-.op-centre-lite-socket-legend__swatch[data-state="low"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-low);
-}
-.op-centre-lite-socket-legend__swatch[data-state="high"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-high);
-}
-.op-centre-lite-socket-legend__swatch[data-state="mining-error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-mining-error);
-}
-
-.op-centre-lite-socket-legend__swatch[data-state="empty"],
-.op-centre-lite-socket-legend__swatch[data-power] {
-  border: 1px solid var(--op-centre-lite-control-line);
-  background: var(--op-centre-lite-panel-bg);
-}
-
-.op-centre-lite-socket-legend__swatch[data-state="empty"] {
-  border-color: var(--op-centre-lite-line);
-}
-
-.op-centre-lite-socket-legend__swatch[data-power]::after {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  background: var(--op-centre-lite-socket-off);
-}
-
-.op-centre-lite-socket-legend__swatch[data-power="on"]::after {
-  background: var(--op-centre-lite-socket-on);
-}
-
-/* The heatmap's scale: the design sets it 19px in from the key's sides, 3px more than the status key. */
-.op-centre-lite-heat-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 3px;
-  font-size: 9px;
-  line-height: 12px;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-heat-legend__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.op-centre-lite-heat-legend__title {
-  white-space: nowrap;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-}
-
-.op-centre-lite-heat-legend__keys {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.op-centre-lite-heat-legend__key {
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 500;
-}
-
-.op-centre-lite-heat-legend__key > span {
-  width: 9px;
-  height: 9px;
-  background: var(--op-centre-lite-heat, #4a4644);
-}
-
-.op-centre-lite-heat-legend__key > [data-state="empty"] {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #16130f;
-}
-
-.op-centre-lite-heat-legend__ramp {
-  height: 8px;
-}
-
-/* Coolest under the left end, the median centred under the middle, hottest under the right end. */
-.op-centre-lite-heat-legend__ticks {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 8px;
-  height: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.op-centre-lite-heat-legend__ticks > :last-child {
-  text-align: right;
-}
-
 /* Heatmap metric picker, top right of the workbench. */
 .op-centre-lite-heatmap__metric {
   display: flex;
@@ -1338,8 +806,7 @@
 }
 
 /* The design's select: an outlined 40px field on the control background. */
-.op-centre-lite-detail .mdk-select__trigger,
-.op-centre-lite-container-card .mdk-select__trigger {
+.op-centre-lite-detail .mdk-select__trigger {
   height: 40px;
   padding: 0 13px;
   border: 1px solid var(--op-centre-lite-control-line);
@@ -1347,108 +814,6 @@
   background: var(--op-centre-lite-control-bg);
   font-size: 14px;
   color: rgba(255, 255, 255, 0.7);
-}
-
-/* Side panel */
-.op-centre-lite-side-panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 1px;
-  /* Serials and rack names are long unbroken strings; wrap them inside the panel. */
-  overflow-wrap: anywhere;
-  border: 1px solid var(--op-centre-lite-line);
-  background: var(--op-centre-lite-panel-bg);
-}
-
-.op-centre-lite-side-panel__head {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 25px 24px 29px;
-  border-bottom: 1px solid var(--op-centre-lite-line);
-}
-
-.op-centre-lite-side-panel__title {
-  font-size: 18px;
-  line-height: 20px;
-  color: #fff;
-}
-
-.op-centre-lite-side-panel__subtitle {
-  font-size: 14px;
-  /* Room between lines when a long rack name wraps. */
-  line-height: 20px;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-side-panel__section {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  border-bottom: 1px solid var(--op-centre-lite-line);
-}
-
-.op-centre-lite-side-panel__section-title {
-  margin: 0 0 2px;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 14px;
-  letter-spacing: 1.32px;
-  text-transform: uppercase;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-side-panel__hint {
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-metric-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 147px);
-  gap: 16px;
-  margin: 0;
-}
-
-.op-centre-lite-metric-grid__item {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 14px;
-  line-height: 14px;
-}
-
-.op-centre-lite-metric-grid__item dt {
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-metric-grid__item dd {
-  margin: 0;
-  color: #fff;
-}
-
-.op-centre-lite-metric-grid__item dd[data-state] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-offline);
-  color: rgb(var(--op-centre-lite-socket-rgb));
-}
-
-.op-centre-lite-metric-grid__item dd[data-state="error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-error);
-}
-.op-centre-lite-metric-grid__item dd[data-state="sleep"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-sleep);
-}
-.op-centre-lite-metric-grid__item dd[data-state="low"],
-.op-centre-lite-metric-grid__item dd[data-state="normal"],
-.op-centre-lite-metric-grid__item dd[data-state="high"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-normal);
-}
-.op-centre-lite-metric-grid__item dd[data-state="mining-error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-mining-error);
 }
 
 .op-centre-lite-side-panel__info {
@@ -1484,140 +849,10 @@
   font-weight: 500;
 }
 
-/* Power controls */
-.op-centre-lite-power-panel__field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  color: #fff;
-}
-
-.op-centre-lite-power-panel__field .mdk-input-root {
-  width: 100%;
-}
-
-/* The design's input: one 32px field, the value bright and the "%" dim at its right edge. */
-.op-centre-lite-power-panel__input .mdk-input {
-  height: 32px;
-  padding: 6px 30px 6px 10px;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.op-centre-lite-power-panel__input .mdk-input__suffix {
-  right: 10px;
-  color: var(--op-centre-lite-dim);
-}
-
-/* The devkit Slider is Radix unstyled (its USAGE classes ship no CSS): the design's 8px bar. */
-.op-centre-lite-slider {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 16px;
-  margin-top: 14px;
-  touch-action: none;
-  user-select: none;
-}
-
-.op-centre-lite-slider__track {
-  position: relative;
-  flex: 1;
-  height: 8px;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.op-centre-lite-slider__range {
-  position: absolute;
-  height: 100%;
-  background: rgb(var(--op-centre-lite-orange));
-}
-
-.op-centre-lite-slider__thumb {
-  display: block;
-  width: 4px;
-  height: 16px;
-  background: #fff;
-  cursor: grab;
-}
-
-.op-centre-lite-slider__thumb:focus-visible {
-  outline: 2px solid rgb(var(--op-centre-lite-orange));
-  outline-offset: 2px;
-}
-
-.op-centre-lite-slider__ticks {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--op-centre-lite-dim);
-}
-
-.op-centre-lite-detail .mdk-button.op-centre-lite-power-panel__apply {
-  height: 40px;
-  margin-top: 14px;
-  border-radius: 0;
-  background: rgb(var(--op-centre-lite-orange));
-  font-size: 14px;
-  font-weight: 500;
-  color: #000;
-}
-
-.op-centre-lite-power-panel__rack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: 14px;
-  color: #fff;
-}
-
-.op-centre-lite-power-panel__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.op-centre-lite-power-panel__chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 12px;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 14px;
-  color: #fff;
-}
-
-.op-centre-lite-power-panel__dot {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-normal);
-  width: 8px;
-  height: 8px;
-  background: rgb(var(--op-centre-lite-socket-rgb));
-}
-
-.op-centre-lite-power-panel__dot[data-state="error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-error);
-}
-.op-centre-lite-power-panel__dot[data-state="sleep"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-sleep);
-}
-.op-centre-lite-power-panel__dot[data-state="low"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-low);
-}
-.op-centre-lite-power-panel__dot[data-state="high"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-high);
-}
-.op-centre-lite-power-panel__dot[data-state="mining-error"] {
-  --op-centre-lite-socket-rgb: var(--op-centre-lite-state-mining-error);
-}
-
-/* Charts tab: the date range and rack picker over the two charts, each section ruled off. */
+/*
+ * Charts tab: the date range and rack picker over the two charts. As in MOS, a
+ * rule sits above each chart and none below the last.
+ */
 .op-centre-lite-charts {
   display: flex;
   flex-direction: column;
@@ -1630,7 +865,6 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 21px;
-  border-bottom: 1px solid var(--op-centre-lite-control-line);
 }
 
 .op-centre-lite-detail .mdk-date-picker__trigger.op-centre-lite-charts__range {
@@ -1654,13 +888,8 @@
 }
 
 .op-centre-lite-charts .op-centre-lite-history {
-  padding: 24px;
-  border-bottom: 1px solid var(--op-centre-lite-control-line);
-}
-
-.op-centre-lite-charts .mdk-line-chart-card {
-  border: 0;
-  background: transparent;
+  padding: 24px 0;
+  border-top: 1px solid var(--op-centre-lite-control-line);
 }
 
 /* Print: the socket grid alone, every rack shown in full. */
@@ -1669,12 +898,12 @@
     visibility: hidden;
   }
 
-  .op-centre-lite-workbench__grid,
-  .op-centre-lite-workbench__grid * {
+  .mdk-workbench__grid,
+  .mdk-workbench__grid * {
     visibility: visible;
   }
 
-  .op-centre-lite-workbench__grid {
+  .mdk-workbench__grid {
     position: absolute;
     top: 0;
     left: 0;
@@ -1684,12 +913,8 @@
   }
 }
 
-/* Narrow screens: the legend keys wrap at their own width, the Explorer search takes its own row. */
+/* Narrow screens: the Explorer search takes its own row. */
 @media (max-width: 900px) {
-  .op-centre-lite-socket-legend {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-
   .op-centre-lite-explorer__toolbar {
     flex-wrap: wrap;
   }
@@ -1745,52 +970,6 @@
     gap: 12px;
   }
 
-  /* Site Overview cards: the controls and the two metrics one under the other, the status tiles in two rows. */
-  .op-centre-lite-container-card__controls,
-  .op-centre-lite-container-card__metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .op-centre-lite-container-card .mdk-miners-activity-chart__root--tiles {
-    flex-wrap: wrap;
-  }
-
-  .op-centre-lite-container-card .mdk-miners-activity-chart__tile {
-    flex: 1 0 calc((100% - 12px) / 4);
-  }
-
-  /* The rack table runs edge to edge in the card, in smaller type, so its four columns fit without scrolling. */
-  .op-centre-lite-container-card__body > .mdk-table {
-    padding-inline: 0;
-  }
-
-  .op-centre-lite-container-card .mdk-table__content-section {
-    border-inline: 0;
-  }
-
-  .op-centre-lite-rack-table th,
-  .op-centre-lite-rack-table td {
-    padding: 7px 6px;
-  }
-
-  .op-centre-lite-rack-table th:first-child,
-  .op-centre-lite-rack-table td:first-child {
-    padding-left: 12px;
-  }
-
-  .op-centre-lite-rack-table th:last-child,
-  .op-centre-lite-rack-table td:last-child {
-    padding-right: 12px;
-  }
-
-  .op-centre-lite-rack-table thead tr th {
-    font-size: 10px;
-  }
-
-  .op-centre-lite-rack-table tbody td {
-    font-size: 11px;
-  }
-
   /* Site Efficiency: the bar keeps each meter's share and leaves the names to the table under it. */
   .op-centre-lite-breakdown__segment-label > :first-child {
     display: none;
@@ -1842,44 +1021,6 @@
     margin-top: 24px;
   }
 
-  /* The workbench: tighter padding, its head stacked, the tools two to a row. */
-  .op-centre-lite-workbench {
-    gap: 16px;
-    padding: 12px;
-  }
-
-  /* Smaller sockets and gaps, so a two-rack container fits the width before the grid has to scroll. */
-  .op-centre-lite-socket-grid {
-    gap: 10px;
-    padding: 16px 10px 10px;
-  }
-
-  .op-centre-lite-socket-grid__rack {
-    width: auto;
-    padding: 7px 8px 8px;
-  }
-
-  .op-centre-lite-socket {
-    width: 96px;
-  }
-
-  .op-centre-lite-socket-grid[data-ordered="true"] .op-centre-lite-socket-grid__sockets {
-    grid-template-columns: repeat(auto-fill, 96px);
-  }
-
-  .op-centre-lite-workbench__head {
-    flex-direction: column;
-    align-items: stretch;
-    min-height: 0;
-  }
-
-  .op-centre-lite-workbench__actions,
-  .op-centre-lite-workbench__tools {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
   .op-centre-lite-detail .mdk-button.op-centre-lite-tool {
     padding: 0 8px;
   }
@@ -1892,20 +1033,6 @@
 
   .op-centre-lite-heatmap__metric .mdk-select__trigger {
     width: 100%;
-  }
-
-  .op-centre-lite-socket-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 10px;
-  }
-
-  .op-centre-lite-socket-legend li {
-    white-space: normal;
-  }
-
-  .op-centre-lite-heat-legend__top {
-    flex-wrap: wrap;
-    row-gap: 6px;
   }
 
   /* Charts tab: the date range and rack picker full width, one over the other. */

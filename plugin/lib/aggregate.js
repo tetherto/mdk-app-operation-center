@@ -1,15 +1,17 @@
 "use strict";
 
 const {
+  MINER_STATUSES,
   MINERS_DEFAULT_PAGE_SIZE,
   MINERS_MAX_PAGE_SIZE,
   POWER_MODES,
 } = require("./contract-limits");
+const { compareNumber, compareText } = require("./order");
 const { pduSocketKey } = require("./topology");
 
 /**
  * The contract's read bodies from a topology (./topology.js) and a snapshot:
- * `{ ts, miners: Map<deviceId, Miner>, meters: Map<deviceId, { powerW }>,
+ * `{ ts, miners: Map<deviceId, Miner>, meters: Map<deviceId, { powerW, online }>,
  * envTempC: Map<containerId, number | null>, pduSockets: Map<containerId,
  * Map<pduSocketKey, { currentA, enabled }>> }` (no entry for a container
  * without a container device).
@@ -126,14 +128,26 @@ function containerLayout(topology, snapshot, id) {
 }
 
 /**
+ * The layout's site meter and its last reading, or null when the layout names
+ * none. `online` false means the meter reported nothing (never collected, or
+ * its pull failed), so the page can say "no reading" instead of showing 0 W as
+ * if the site drew nothing.
+ */
+function siteMeter(topology, snapshot) {
+  const id = topology.siteMeterDeviceId;
+  if (id === null || id === undefined) return null;
+  const reading = snapshot.meters.get(id);
+  if (reading === undefined) return { id, powerW: 0, online: false };
+  return { id, powerW: reading.powerW, online: reading.online !== false };
+}
+
+/**
  * The site's total consumption: the layout's site meter when it names one
  * (0 while that meter has no reading), else the container meters' sum.
  */
-function siteMeterPowerW(topology, snapshot, meters) {
-  if (topology.siteMeterDeviceId === null || topology.siteMeterDeviceId === undefined) {
-    return meters.reduce((sum, meter) => sum + meter.powerW, 0);
-  }
-  return snapshot.meters.get(topology.siteMeterDeviceId)?.powerW ?? 0;
+function siteMeterPowerW(meter, meters) {
+  if (meter === null) return meters.reduce((sum, m) => sum + m.powerW, 0);
+  return meter.powerW;
 }
 
 function powerMeters(topology, snapshot) {
@@ -152,15 +166,65 @@ function powerMeters(topology, snapshot) {
     });
   }
   const site = totals(minersOf(snapshot, topology.minerIds));
+  const meter = siteMeter(topology, snapshot);
   return {
-    siteMeterPowerW: siteMeterPowerW(topology, snapshot, meters),
+    siteMeter: meter,
+    siteMeterPowerW: siteMeterPowerW(meter, meters),
     minersPowerW: site.powerW,
     hashrateThs: site.hashrateThs,
     meters,
   };
 }
 
-/** One page of miners, in layout order, narrowed by container and a search over id, serial, IP and position. */
+/** A miner's W per TH/s; undefined while it reports no hashrate, as in the UI. */
+const efficiencyOf = (miner) =>
+  miner.hashrateThs > 0 ? miner.powerW / miner.hashrateThs : undefined;
+
+/**
+ * How each MINER_SORT_FIELDS value orders two miners, ascending. `position` is
+ * the site's physical order (./topology.js builds it); `container` goes by the
+ * name the table shows, not the id; `status` by the contract's own order.
+ */
+function minerComparators(topology) {
+  const { minerOrder } = topology;
+  const containerNameOf = (miner) =>
+    topology.containerById.get(miner.containerId)?.name ?? miner.containerId;
+  return {
+    position: (a, b) => compareNumber(minerOrder.get(a.id) ?? 0, minerOrder.get(b.id) ?? 0),
+    serial: (a, b) => compareText(a.serial, b.serial),
+    ip: (a, b) => compareText(a.ip, b.ip),
+    container: (a, b) => compareText(containerNameOf(a), containerNameOf(b)),
+    status: (a, b) =>
+      compareNumber(MINER_STATUSES.indexOf(a.status), MINER_STATUSES.indexOf(b.status)),
+    efficiency: (a, b) => compareNumber(efficiencyOf(a), efficiencyOf(b)),
+    hashrate: (a, b) => compareNumber(a.hashrateThs, b.hashrateThs),
+    power: (a, b) => compareNumber(a.powerW, b.powerW),
+  };
+}
+
+/**
+ * Every matching miner in the asked-for order, so the page that follows is a
+ * page of the whole fleet. A miner with no hashrate has no efficiency and goes
+ * last whichever way that column points: an empty cell is not the most
+ * efficient miner on the site. Ties keep the physical order, as `matches`
+ * arrives in it.
+ */
+function sortMiners(matches, topology, sort, direction) {
+  const compare = minerComparators(topology)[sort ?? "position"];
+  if (compare === undefined) return matches;
+  const sign = direction === "desc" ? -1 : 1;
+  const sortable =
+    sort === "efficiency" ? matches.filter((m) => efficiencyOf(m) !== undefined) : matches;
+  const sorted = [...sortable].sort((a, b) => sign * compare(a, b));
+  if (sortable.length === matches.length) return sorted;
+  return [...sorted, ...matches.filter((m) => efficiencyOf(m) === undefined)];
+}
+
+/**
+ * One page of miners, narrowed by container and a search over id, serial, IP
+ * and position, then ordered by `sort`/`direction` (the site's physical order
+ * by default) across every match before the page is cut.
+ */
 function miners(topology, snapshot, query) {
   const page = Math.max(query.page ?? 1, 1);
   const pageSize = Math.min(
@@ -176,9 +240,10 @@ function miners(topology, snapshot, query) {
       search === "" ||
       [m.id, m.serial, m.ip, m.position].some((field) => field.toLowerCase().includes(search)),
   );
+  const ordered = sortMiners(matches, topology, query.sort, query.direction);
   return {
-    items: matches.slice((page - 1) * pageSize, page * pageSize),
-    total: matches.length,
+    items: ordered.slice((page - 1) * pageSize, page * pageSize),
+    total: ordered.length,
     page,
     pageSize,
   };
@@ -190,6 +255,7 @@ module.exports = {
   containerSummary,
   containers,
   emptyStatusCounts,
+  minerComparators,
   miners,
   minersOf,
   powerMeters,

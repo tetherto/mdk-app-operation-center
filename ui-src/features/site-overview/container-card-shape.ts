@@ -1,20 +1,17 @@
+import {
+  type ContainerCardData,
+  type RackRow,
+  thsToPhs,
+  toEfficiencyWPerThs,
+  wToKw,
+} from "@tetherto/mdk-react-devkit";
 import type {
   ContainerSummary,
   MinerStatusCounts,
   PowerMode,
   RackSummary,
 } from "../../api/contract";
-import { thsToPhs, toEfficiencyWPerThs, wToKw } from "../../lib/units";
-
-/** One rack row of a container card, in display units. */
-export type RackRow = {
-  id: string;
-  name: string;
-  /** W per TH/s; undefined while the rack has no hashrate. */
-  efficiencyWPerThs: number | undefined;
-  powerKw: number;
-  hashratePhs: number;
-};
+import { displayContainerName } from "../../lib/container-name";
 
 /**
  * Miner counts keyed the way the devkit's `MinersActivityChart` reads them: it
@@ -22,17 +19,11 @@ export type RackRow = {
  */
 export type StatusTileCounts = Omit<MinerStatusCounts, "empty"> & { disconnected: number };
 
-/** A container card on Site Overview, in display units. */
-export type ContainerCard = {
-  id: string;
-  name: string;
-  model: string;
-  powerKw: number;
-  /** W per TH/s; undefined while the container has no hashrate. */
-  efficiencyWPerThs: number | undefined;
-  hashratePhs: number;
-  racks: RackRow[];
-  statusCounts: StatusTileCounts;
+/**
+ * A container card on Site Overview: what the devkit's card draws, plus what
+ * this app's power controls need in its `controls` slot.
+ */
+export type ContainerCard = ContainerCardData & {
   /** What the power controls offer and mark as current. */
   power: {
     supportedModes: PowerMode[];
@@ -61,7 +52,7 @@ export const toStatusTileCounts = ({
 /** Shapes one container of `GET /api/containers` for its Site Overview card. */
 export const toContainerCard = (container: ContainerSummary): ContainerCard => ({
   id: container.id,
-  name: container.name,
+  name: displayContainerName(container.name),
   model: container.model,
   powerKw: wToKw(container.powerW),
   efficiencyWPerThs: toEfficiencyWPerThs(container.powerW, container.hashrateThs),

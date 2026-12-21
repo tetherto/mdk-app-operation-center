@@ -6,7 +6,7 @@ import type { Miner } from "../../api/contract";
 import { downloadFile } from "../../api/download";
 import { minerLogsRoute } from "../../api/routes";
 import { describeRequestError } from "../../lib/describe-request-error";
-import { minerNameOf } from "./layout-shape";
+import { minerNameOf } from "@tetherto/mdk-react-devkit";
 
 export type MinerLogsDownload = {
   download: (miner: Miner) => void;

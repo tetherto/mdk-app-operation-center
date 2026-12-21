@@ -1,29 +1,72 @@
-import { Button } from "@tetherto/mdk-react-devkit";
+import {
+  Button,
+  FALLBACK,
+  formatCount,
+  formatPercent,
+  type LayoutSocket,
+  type LayoutView,
+  NO_SOCKET_SELECTED,
+  placeMiner,
+  POWER_TARGET_KINDS,
+  type PowerCommand as DevkitPowerCommand,
+  PowerAdjustmentPanel,
+  SidePanel,
+  type SocketFace,
+  selectionNameOf,
+  socketLabelOf,
+  SocketLegend,
+  usePowerAdjustment,
+  usePowerSelection,
+  Workbench,
+} from "@tetherto/mdk-react-devkit";
 
-import { FALLBACK } from "../../lib/constants";
-import { formatCount, formatPercent } from "../../lib/units";
-import { findMiner, type LayoutSocket, type LayoutView, socketLabelOf } from "./layout-shape";
-import { PowerAdjustmentPanel } from "./power-adjustment-panel";
-import { isSelectableMiner } from "./power-adjustment-shape";
-import { NO_SOCKET_SELECTED, SidePanel } from "./side-panel";
-import type { SocketFace } from "./socket-grid";
-import { SocketLegend } from "./socket-legend";
-import { usePowerSelection } from "./use-power-selection";
-import { Workbench } from "./workbench";
+import { type Miner, POWER_PCT_MAX } from "../../api/contract";
+
+import { usePowerCommand } from "../commands/use-power-command";
+
+import { useSiteConfig } from "../site-config/use-site-config";
+
+import { exportSocketCsv } from "./socket-export";
 
 /** Each miner's power percentage. */
-const powerFaceOf = ({ miner }: LayoutSocket): SocketFace | undefined =>
+const powerFaceOf = ({ miner }: LayoutSocket<Miner>): SocketFace | undefined =>
   miner === null
     ? undefined
     : { lines: [miner.powerPct === null ? FALLBACK : formatPercent(miner.powerPct)] };
 
-type PowerAdjustmentTabProps = { layout: LayoutView };
+type PowerAdjustmentTabProps = { layout: LayoutView<Miner> };
 
 /** Pick miners on the socket grid and set their power percentage together. */
 export const PowerAdjustmentTab = ({ layout }: PowerAdjustmentTabProps) => {
+  const config = useSiteConfig();
   const selection = usePowerSelection(layout);
   const [only] = selection.miners;
-  const placed = selection.miners.length === 1 ? findMiner(layout, only?.id) : undefined;
+  // What a toast calls the picked miners, the same wording the confirmation uses.
+  const raw = usePowerCommand(selectionNameOf(selection.miners));
+
+  // The devkit names the target with each send, carrying exactly the miner ids
+  // the confirmation counted; this turns that into the shape our command route
+  // takes.
+  const command: DevkitPowerCommand = {
+    sending: raw.sending,
+    send: (choice, target) =>
+      raw.send(
+        choice,
+        target.kind === POWER_TARGET_KINDS.MINERS
+          ? { minerIds: target.minerIds }
+          : { containerId: layout.container.id },
+      ),
+  };
+
+  const adjustment = usePowerAdjustment(selection, {
+    commandsEnabled: config?.commandsEnabled,
+    // This site's contract, not the devkit's default: the design's control runs
+    // to 200%, and a worker refuses a value its miners do not support.
+    maxPct: POWER_PCT_MAX,
+    command,
+  });
+
+  const placed = selection.miners.length === 1 ? placeMiner(layout, only?.id) : undefined;
   const subtitle =
     placed !== undefined
       ? socketLabelOf(placed)
@@ -39,7 +82,6 @@ export const PowerAdjustmentTab = ({ layout }: PowerAdjustmentTabProps) => {
           <>
             <Button
               variant="secondary"
-              className="op-centre-lite-tool"
               disabled={selection.miners.length === selection.selectableCount}
               onClick={selection.onSelectAll}
             >
@@ -47,7 +89,6 @@ export const PowerAdjustmentTab = ({ layout }: PowerAdjustmentTabProps) => {
             </Button>
             <Button
               variant="secondary"
-              className="op-centre-lite-tool"
               disabled={selection.miners.length === 0}
               onClick={selection.onClear}
             >
@@ -55,15 +96,15 @@ export const PowerAdjustmentTab = ({ layout }: PowerAdjustmentTabProps) => {
             </Button>
           </>
         }
-        legend={<SocketLegend />}
+        legend={<SocketLegend stateCounts={layout.stateCounts} />}
         faceOf={powerFaceOf}
         isSelected={(miner) => selection.ids.has(miner.id)}
-        onSelect={(miner) => {
-          if (isSelectableMiner(miner)) selection.onToggle(miner);
-        }}
+        onSelect={selection.onToggle}
+        onExport={() => exportSocketCsv(layout)}
+        onPrint={() => window.print()}
       />
       <SidePanel title={layout.container.name} subtitle={subtitle}>
-        <PowerAdjustmentPanel layout={layout} selection={selection} />
+        <PowerAdjustmentPanel selection={selection} adjustment={adjustment} layout={layout} />
       </SidePanel>
     </div>
   );

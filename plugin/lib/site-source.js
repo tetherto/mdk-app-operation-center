@@ -3,6 +3,7 @@
 const { logger } = require("@tetherto/mdk-gateway/plugin");
 
 const aggregate = require("./aggregate");
+const { buildInfo } = require("./build-info");
 const { createCommands } = require("./commands");
 const { settings } = require("./config");
 const { httpError } = require("./errors");
@@ -62,6 +63,7 @@ function createWorkerSite() {
       siteName: settings.siteName,
       commandsEnabled: settings.commandsEnabled,
       downloadUrl: settings.downloadUrl,
+      app: buildInfo,
     }),
     summary: async () => aggregate.siteSummary(topology, await snapshots.get()),
     containers: async () => aggregate.containers(topology, await snapshots.get()),

@@ -62,12 +62,33 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 
 // --- GET /api/config -----------------------------------------------------------
 
+/**
+ * Which build of the app the dashboard is running, read from the installed
+ * package at run time (plugin/lib/build-info.js) and logged by the UI as a
+ * console table. Every field falls back to "unknown".
+ */
+export const appBuildSchema = z.object({
+  /** The app package's version. */
+  version: z.string(),
+  /**
+   * Where npm got this install: `owner/repo#ref` for a git install, the
+   * registry's host for a published one, "local" for a path install, or
+   * "checkout" when the app runs from its own repository. Never a credential
+   * or a path: see plugin/lib/build-info.js.
+   */
+  installedFrom: z.string(),
+  /** First 8 hex of sha256 over the served `ui/` bundle, to match a build without trusting its version. */
+  bundle: z.string(),
+});
+export type AppBuild = z.infer<typeof appBuildSchema>;
+
 export const siteConfigSchema = z.object({
   siteName: z.string(),
   /** False on the hosted demo: the UI shows live data but disables every command. */
   commandsEnabled: z.boolean(),
   /** Where the hosted demo's "Download the App" button points; null shows no button. */
   downloadUrl: z.url({ protocol: /^https?$/ }).nullable(),
+  app: appBuildSchema,
 });
 export type SiteConfig = z.infer<typeof siteConfigSchema>;
 
@@ -195,13 +216,27 @@ export const powerMeterSchema = z.object({
 });
 export type PowerMeter = z.infer<typeof powerMeterSchema>;
 
+export const siteMeterSchema = z.object({
+  id: z.string(),
+  powerW: nonNegative,
+  /** False when the meter reported nothing: `powerW` is then 0, not a reading. */
+  online: z.boolean(),
+});
+export type SiteMeter = z.infer<typeof siteMeterSchema>;
+
 export const powerMetersSchema = z.object({
+  /**
+   * The meter of the whole site, or null when the layout names no
+   * `siteMeterDeviceId`: nothing then measures what the containers do not, so
+   * the site's own total is unknown rather than 0.
+   */
+  siteMeter: siteMeterSchema.nullable(),
   /**
    * Site total consumption: the layout's site meter, else the container
    * meters' sum. Site efficiency = this / hashrate.
    */
   siteMeterPowerW: nonNegative,
-  /** Sum of the miners' own power readings. Mining efficiency = this / hashrate. */
+  /** Sum of the miners' own power readings. Miners efficiency = this / hashrate. */
   minersPowerW: nonNegative,
   hashrateThs: nonNegative,
   meters: z.array(powerMeterSchema),
@@ -275,6 +310,33 @@ export const MINERS_DEFAULT_PAGE_SIZE = 20;
 /** Largest `pageSize` a miners query accepts. */
 export const MINERS_MAX_PAGE_SIZE = 200;
 
+/**
+ * What `GET /api/miners` can order the whole fleet by, one per sortable column
+ * of the Explorer's Miners tab. The route sorts before it pages, so a sorted
+ * column orders every miner the filter matches and not only the page on screen.
+ *
+ * `position` is the site's physical order — container, then rack, then socket —
+ * because a bare position like "7" repeats in every rack; it is also the order
+ * the route answers in when the query names no sort. `status` follows
+ * {@link MINER_STATUSES}, worst first.
+ */
+export const MINER_SORT_FIELDS = [
+  "position",
+  "serial",
+  "ip",
+  "container",
+  "status",
+  "efficiency",
+  "hashrate",
+  "power",
+] as const;
+export const minerSortFieldSchema = z.enum(MINER_SORT_FIELDS);
+export type MinerSortField = (typeof MINER_SORT_FIELDS)[number];
+
+export const SORT_DIRECTIONS = ["asc", "desc"] as const;
+export const sortDirectionSchema = z.enum(SORT_DIRECTIONS);
+export type SortDirection = (typeof SORT_DIRECTIONS)[number];
+
 /** `GET /api/miners` query, for the Explorer Miners tab. */
 export const minersQuerySchema = z.object({
   containerId: z.string().optional(),
@@ -284,6 +346,10 @@ export const minersQuerySchema = z.object({
   page: z.number().int().positive().optional(),
   /** Default {@link MINERS_DEFAULT_PAGE_SIZE}. */
   pageSize: z.number().int().min(1).max(MINERS_MAX_PAGE_SIZE).optional(),
+  /** Orders every matching miner before paging; default `position`. */
+  sort: minerSortFieldSchema.optional(),
+  /** Default `asc`. A miner with no hashrate has no efficiency: those sort last either way. */
+  direction: sortDirectionSchema.optional(),
 });
 export type MinersQuery = z.infer<typeof minersQuerySchema>;
 

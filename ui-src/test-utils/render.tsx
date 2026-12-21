@@ -14,6 +14,17 @@ export type AppRenderOptions = {
   initialPath?: string;
   /** The route pattern the element renders under (for `useParams`). */
   routePath?: string;
+  /**
+   * Where the dashboard mounts the app (`/app/<name>`): `routePath` is then
+   * relative to it and nested in it, as the dashboard nests an app's pages,
+   * so `relative="route"` links leave the page for the app root.
+   */
+  mountPath?: string;
+  /**
+   * Rendered in the router but outside the route, so it stays mounted when
+   * the page navigates away from `routePath` (e.g. a location readout).
+   */
+  outsideRoute?: ReactNode;
 };
 
 const TEST_APP = {
@@ -27,6 +38,7 @@ const TEST_APP = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** The providers the dashboard wraps an app page in, over a fake Gateway. */
@@ -34,7 +46,10 @@ const setUp = (options: AppRenderOptions) => {
   const gateway = options.gateway ?? createFakeGateway();
   vi.stubGlobal("fetch", gateway.fetch);
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+    // A hook that sets its own `retry` keeps it, without the backoff between tries.
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 0, gcTime: Number.POSITIVE_INFINITY },
+    },
   });
   const routePath = options.routePath ?? "*";
   const Wrapper = ({ children }: { children: ReactNode }) => (
@@ -42,8 +57,15 @@ const setUp = (options: AppRenderOptions) => {
       <MdkAppProvider app={TEST_APP}>
         <MemoryRouter initialEntries={[options.initialPath ?? "/"]}>
           <Routes>
-            <Route path={routePath} element={children} />
+            {options.mountPath === undefined ? (
+              <Route path={routePath} element={children} />
+            ) : (
+              <Route path={options.mountPath}>
+                <Route path={routePath} element={children} />
+              </Route>
+            )}
           </Routes>
+          {options.outsideRoute}
         </MemoryRouter>
       </MdkAppProvider>
     </MdkProvider>

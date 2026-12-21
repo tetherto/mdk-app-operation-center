@@ -27,7 +27,7 @@ export const DashboardPage = () => {
           view={power}
           toggle={liveToggle(powerSpan, setPowerSpan)}
           axisFormat={LIVE_AXIS_FORMAT}
-          fill
+          beginAtZero
         />
       </div>
     </Page>

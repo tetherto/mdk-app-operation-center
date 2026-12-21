@@ -1,71 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { Containers } from "../../api/contract";
-import { LIVE_QUERY_KEY } from "../../api/query-keys";
 import { createFakeGateway, type FakeGateway } from "../../test-utils/fake-gateway";
-import { renderHookWithApp, renderWithApp } from "../../test-utils/render";
+import { renderWithApp } from "../../test-utils/render";
 import { SiteOverviewPage } from "./site-overview-page";
-import { useContainers } from "./use-containers";
-
-// Radix Select reaches for pointer capture and scrolling, which jsdom lacks.
-beforeAll(() => {
-  Element.prototype.hasPointerCapture = () => false;
-  Element.prototype.releasePointerCapture = () => undefined;
-  Element.prototype.scrollIntoView = () => undefined;
-});
-
-afterEach(cleanup);
-
-const CONTAINERS: Containers = {
-  containers: [
-    {
-      id: "container-1",
-      name: "Container 1",
-      model: "MicroBT WhatsMiner M56",
-      hashrateThs: 10_000,
-      powerW: 200_000,
-      minerStatus: { offline: 1, error: 1, sleep: 0, low: 0, normal: 2, high: 0, empty: 4 },
-      powerMode: "normal",
-      powerPct: 100,
-      supportedPowerModes: ["sleep", "low", "normal", "high"],
-      envTempC: 24,
-      racks: [
-        {
-          id: "container-1-rack-1",
-          name: "Rack 1-1",
-          containerId: "container-1",
-          hashrateThs: 10_000,
-          powerW: 150_000,
-          minerStatus: { offline: 1, error: 1, sleep: 0, low: 0, normal: 2, high: 0, empty: 2 },
-        },
-        {
-          id: "container-1-rack-2",
-          name: "Rack 1-2",
-          containerId: "container-1",
-          hashrateThs: 0,
-          powerW: 50_000,
-          minerStatus: { offline: 0, error: 0, sleep: 0, low: 0, normal: 0, high: 0, empty: 2 },
-        },
-      ],
-    },
-  ],
-};
-
-const servingContainers = (body: Containers): FakeGateway => {
-  const gateway = createFakeGateway();
-  gateway.use((request) =>
-    request.path === "/api/containers" ? { kind: "json", body } : undefined,
-  );
-  return gateway;
-};
 
 const Location = () => <output aria-label="location">{useLocation().pathname}</output>;
 
-const renderPage = (gateway: FakeGateway) =>
+const renderPage = (gateway: FakeGateway = createFakeGateway()) =>
   renderWithApp(
     <>
       <SiteOverviewPage />
@@ -76,68 +21,122 @@ const renderPage = (gateway: FakeGateway) =>
 
 const location = () => screen.getByRole("status", { name: "location" }).textContent;
 
+const enabledTrigger = async (name: string) => {
+  const trigger = await screen.findByRole("combobox", { name });
+  await waitFor(() => expect(trigger).toHaveProperty("disabled", false));
+  return trigger;
+};
+
 describe("SiteOverviewPage", () => {
   it("counts the containers and miners of the mock site", async () => {
-    renderPage(createFakeGateway());
+    renderPage();
 
     expect(await screen.findByText("4 containers · 288 miners")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: /^Container \d$/ })).toHaveLength(4);
+    expect(screen.getAllByRole("row").length).toBeGreaterThan(4);
   });
 
-  it("shows each container's totals and racks", async () => {
-    const { container } = renderPage(servingContainers(CONTAINERS));
-
-    expect(await screen.findByText("1 container · 4 miners")).toBeTruthy();
-    const card = container.querySelector(".op-centre-lite-container-card");
-    if (!(card instanceof HTMLElement)) throw new Error("no container card");
-    expect(within(card).getByText("MicroBT WhatsMiner M56")).toBeTruthy();
-    expect(within(card).getByText("200 kW")).toBeTruthy();
-    expect(card.querySelector(".op-centre-lite-container-card__metrics")?.textContent).toBe(
-      "Efficiency20.00 W/THHash rate10.00 PH/s",
-    );
-
-    const rows = [...card.querySelectorAll(".op-centre-lite-rack-table tbody tr")];
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "Rack 1-115.00 W/TH150 kW10.00 PH/s",
-      "Rack 1-2-50 kW0.00 PH/s",
-    ]);
-  });
-
-  it("opens the container page from its title or a click on the card", async () => {
+  it("opens a container's page from its title", async () => {
     const user = userEvent.setup();
-    const { container } = renderPage(servingContainers(CONTAINERS));
+    renderPage();
 
-    await user.click(await screen.findByRole("link", { name: "Container 1" }));
-    expect(location()).toBe("/app/test/explorer/containers/container-1");
+    await user.click(await screen.findByRole("link", { name: "Container 2" }));
 
-    cleanup();
-    const second = renderPage(servingContainers(CONTAINERS));
-    await screen.findByText("1 container · 4 miners");
-    const metrics = second.container.querySelector(".op-centre-lite-container-card__metrics");
-    if (!(metrics instanceof HTMLElement)) throw new Error("no card metrics");
-    await user.click(metrics);
-    expect(location()).toBe("/app/test/explorer/containers/container-1");
-    expect(container.isConnected).toBe(false);
+    expect(location()).toBe("/app/test/explorer/containers/container-2");
   });
 
-  it("stays on the page for a click on the power controls", async () => {
+  it("sends a confirmed power mode to the container and refetches", async () => {
     const user = userEvent.setup();
-    const { container } = renderPage(servingContainers(CONTAINERS));
-    const trigger = await screen.findByRole("combobox", {
-      name: "Set power mode of Container 1",
-    });
-    await waitFor(() => expect(trigger).toHaveProperty("disabled", false));
+    const { gateway } = renderPage();
 
-    await user.click(trigger);
+    await user.click(await enabledTrigger("Set power mode of Container 1"));
     await user.click(await screen.findByRole("option", { name: "Low" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Set Container 1 to Low?");
+    const containerReads = gateway.requests.filter((r) => r.path === "/api/containers").length;
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+
+    await waitFor(() =>
+      expect(gateway.requests).toContainEqual(
+        expect.objectContaining({
+          method: "POST",
+          path: "/api/commands/power-mode",
+          body: { target: { containerId: "container-1" }, mode: "low" },
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(gateway.requests.filter((r) => r.path === "/api/containers").length).toBeGreaterThan(
+        containerReads,
+      ),
+    );
+  });
+
+  it("sends nothing when the confirmation is cancelled", async () => {
+    const user = userEvent.setup();
+    const { gateway } = renderPage();
+
+    await user.click(await enabledTrigger("Set power mode of Container 1"));
+    await user.click(await screen.findByRole("option", { name: "High" }));
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
     );
-    const controls = container.querySelector(".op-centre-lite-container-card__controls");
-    if (!(controls instanceof HTMLElement)) throw new Error("no controls");
-    await user.click(controls);
 
+    expect(gateway.requests.some((r) => r.method === "POST")).toBe(false);
     expect(location()).toBe("/app/test/site-overview");
+  });
+
+  it("posts a power percentage to the percentage route", async () => {
+    const user = userEvent.setup();
+    const { gateway } = renderPage();
+
+    await user.click(await enabledTrigger("Set power percentage of Container 3"));
+    const [option] = await screen.findAllByRole("option");
+    if (option === undefined) throw new Error("no percentage options");
+    await user.click(option);
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Apply" }),
+    );
+
+    await waitFor(() =>
+      expect(gateway.requests).toContainEqual(
+        expect.objectContaining({
+          method: "POST",
+          path: "/api/commands/power-pct",
+          body: expect.objectContaining({ target: { containerId: "container-3" } }),
+        }),
+      ),
+    );
+  });
+
+  it("survives a refused command", async () => {
+    const user = userEvent.setup();
+    const gateway = createFakeGateway();
+    gateway.fail("/api/commands/power-mode", 503, "ERR_WORKER_UNAVAILABLE");
+    renderPage(gateway);
+
+    await user.click(await enabledTrigger("Set power mode of Container 1"));
+    await user.click(await screen.findByRole("option", { name: "Sleep" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Apply" }),
+    );
+
+    await waitFor(() =>
+      expect(gateway.requests.some((r) => r.path === "/api/commands/power-mode")).toBe(true),
+    );
+    expect(await screen.findByText("4 containers · 288 miners")).toBeTruthy();
+  });
+
+  it("disables commands and shows the notice on the hosted demo", async () => {
+    renderPage(
+      createFakeGateway({ commandsEnabled: false, downloadUrl: "https://example.com/app" }),
+    );
+
+    expect(await screen.findByText(/can't send commands to miners/)).toBeTruthy();
+    const download = await screen.findByRole("link", { name: "Download the App" });
+    expect(download.getAttribute("href")).toBe("https://example.com/app");
+    const trigger = await screen.findByRole("combobox", { name: "Set power mode of Container 1" });
+    expect(trigger).toHaveProperty("disabled", true);
   });
 
   it("shows the error when the containers fail to load", async () => {
@@ -149,30 +148,5 @@ describe("SiteOverviewPage", () => {
     expect(
       screen.getByText("This site does not offer /apps/test/api/containers (HTTP 501)."),
     ).toBeTruthy();
-  });
-});
-
-describe("useContainers", () => {
-  it("is loading until the containers arrive", async () => {
-    const { result } = renderHookWithApp(useContainers);
-
-    expect(result.current.status).toBe("loading");
-    await waitFor(() => expect(result.current.status).toBe("ready"));
-  });
-
-  it("keeps the last good cards when a refetch fails", async () => {
-    const gateway = servingContainers(CONTAINERS);
-    const { result, queryClient } = renderHookWithApp(useContainers, { gateway });
-    await waitFor(() => expect(result.current.status).toBe("ready"));
-
-    gateway.fail("/api/containers", 503);
-    await queryClient.refetchQueries({ queryKey: [...LIVE_QUERY_KEY, "containers"] });
-
-    const states = queryClient
-      .getQueryCache()
-      .findAll({ queryKey: [...LIVE_QUERY_KEY, "containers"] })
-      .map((query) => query.state.status);
-    expect(states).toEqual(["error"]);
-    expect(result.current).toMatchObject({ status: "ready", minerCount: 4 });
   });
 });

@@ -1,13 +1,14 @@
-import { Card, Typography } from "@tetherto/mdk-react-devkit";
-
-import { FALLBACK } from "../../lib/constants";
 import {
+  Card,
   DISPLAY_FRACTION_DIGITS,
-  DISPLAY_UNITS,
+  FALLBACK,
   formatFixed,
   formatHashratePhs,
   formatPowerKw,
-} from "../../lib/units";
+  Typography,
+  UNITS,
+} from "@tetherto/mdk-react-devkit";
+
 import type { MeterCard as MeterCardData } from "./site-efficiency-shape";
 import { ValueWithUnit } from "./value-with-unit";
 
@@ -54,7 +55,7 @@ export const MeterCard = ({ meter }: MeterCardProps) => (
             ? FALLBACK
             : formatFixed(meter.efficiencyWPerThs, DISPLAY_FRACTION_DIGITS.EFFICIENCY)
         }
-        unit={DISPLAY_UNITS.EFFICIENCY_CARD}
+        unit={UNITS.EFFICIENCY_W_PER_TH_S}
         className="op-centre-lite-meter-card__efficiency-value"
       />
     </Card.Body>

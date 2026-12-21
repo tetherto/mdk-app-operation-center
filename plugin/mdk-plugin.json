@@ -1,7 +1,7 @@
 {
   "routeTableVersion": "1",
   "name": "@tetherto/mdk-app-operation-center",
-  "version": "0.15.0",
+  "version": "1.0.0",
   "description": "Operation Center Lite routes: site summary, containers, history, power meters, miners and power commands.",
   "routes": [
     {
@@ -36,12 +36,32 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "app": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "installedFrom": {
+                          "type": "string"
+                        },
+                        "bundle": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "installedFrom",
+                        "bundle"
+                      ]
                     }
                   },
                   "required": [
                     "siteName",
                     "commandsEnabled",
-                    "downloadUrl"
+                    "downloadUrl",
+                    "app"
                   ]
                 }
               }
@@ -835,6 +855,33 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "siteMeter": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "powerW": {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "online": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "powerW",
+                            "online"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "siteMeterPowerW": {
                       "type": "number",
                       "minimum": 0
@@ -887,6 +934,7 @@
                     }
                   },
                   "required": [
+                    "siteMeter",
                     "siteMeterPowerW",
                     "minersPowerW",
                     "hashrateThs",
@@ -942,6 +990,36 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "position",
+                "serial",
+                "ip",
+                "container",
+                "status",
+                "efficiency",
+                "hashrate",
+                "power"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             }
           }
         ],

@@ -1,5 +1,4 @@
-import { MdkFetchError } from "@tetherto/mdk-ui-foundation";
-import { ZodError } from "zod";
+import { MdkFetchError, MdkParseError } from "@tetherto/mdk-ui-foundation";
 
 // The Gateway answered, but nothing serves this route: the app's runtime is not
 // running, or the route is not in plugin/mdk-plugin.json.
@@ -12,7 +11,7 @@ const UNREACHABLE = new Set([500, 502, 503, 504]);
 
 /** A one-line, operator-facing reason a request failed. */
 export const describeRequestError = (error: unknown, url: string): string => {
-  if (error instanceof ZodError)
+  if (error instanceof MdkParseError)
     return `${url} answered with a body that does not match the contract.`;
   if (error instanceof MdkFetchError && error.status === NOT_SERVED) {
     return `Nothing serves ${url} (HTTP 404). Is the app's backend running?`;

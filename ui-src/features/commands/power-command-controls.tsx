@@ -1,29 +1,14 @@
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  POWER_TARGET_KINDS,
+  PowerCommandControls as DevkitPowerCommandControls,
+  type PowerTarget,
 } from "@tetherto/mdk-react-devkit";
-import { useId, useState } from "react";
 
 import type { CommandTarget, PowerMode } from "../../api/contract";
-import { POWER_MODE_LABELS } from "../../lib/power-mode";
-import { formatPercent } from "../../lib/units";
-import { useSiteConfig } from "../site-config/use-site-config";
-import { ConfirmPowerDialog } from "./confirm-power-dialog";
-import {
-  COMMANDS_OFF_MESSAGE,
-  POWER_PCT_OPTIONS,
-  POWER_TARGET_KINDS,
-  type PowerChoice,
-} from "./power-commands";
-import { usePowerCommand } from "./use-power-command";
 
-// The selects pick a command, they do not hold a value: they always show their
-// placeholder, as in Figma, and the current setting is marked in the list.
-const NO_VALUE = "";
-const CURRENT = " (current)";
+import { useSiteConfig } from "../site-config/use-site-config";
+
+import { usePowerCommand } from "./use-power-command";
 
 type PowerCommandControlsProps = {
   target: CommandTarget;
@@ -40,11 +25,19 @@ type PowerCommandControlsProps = {
   withPct?: boolean;
 };
 
+/** This app's command target, as the devkit names one. */
+const toPowerTarget = (target: CommandTarget): PowerTarget =>
+  "containerId" in target
+    ? { kind: POWER_TARGET_KINDS.CONTAINER }
+    : { kind: POWER_TARGET_KINDS.MINERS, minerIds: target.minerIds };
+
 /**
- * "Set Power Mode" and "Set Power %" for a container or selected miners. A pick
- * asks for confirmation, then sends the command and reports how many miners
- * took it. Both are off while a command is on its way, and on a site with
- * commands disabled (the hosted demo).
+ * The devkit's power controls, wired to this app's transport and site config.
+ *
+ * The devkit owns what the controls look like and when they refuse: it drops a
+ * pending pick when they go disabled and re-checks before dispatching, neither
+ * of which the copy this replaces did. What it cannot know is where a command
+ * is posted and that this site answers `commandsEnabled` from `GET /api/config`.
  */
 export const PowerCommandControls = ({
   target,
@@ -56,80 +49,22 @@ export const PowerCommandControls = ({
   withPct = true,
 }: PowerCommandControlsProps) => {
   const config = useSiteConfig();
-  const command = usePowerCommand(target, targetName);
-  const [pending, setPending] = useState<PowerChoice | undefined>(undefined);
-  const commandsOff = config?.commandsEnabled === false;
-  // The hint for assistive tech too: a title only shows on mouse hover.
-  const hintId = useId();
-  const describedBy = commandsOff ? hintId : undefined;
-  const disabled = config?.commandsEnabled !== true || command.sending;
-
-  const confirm = (choice: PowerChoice) => {
-    setPending(undefined);
-    command.send(choice);
-  };
+  const command = usePowerCommand(targetName);
 
   return (
-    <div className={className} title={commandsOff ? COMMANDS_OFF_MESSAGE : undefined}>
-      <Select
-        value={NO_VALUE}
-        disabled={disabled || supportedPowerModes.length === 0}
-        onValueChange={(mode) => {
-          const picked = supportedPowerModes.find((supported) => supported === mode);
-          if (picked !== undefined) setPending({ kind: "mode", mode: picked });
-        }}
-      >
-        <SelectTrigger
-          aria-label={`Set power mode of ${targetName}`}
-          aria-describedby={describedBy}
-        >
-          <SelectValue placeholder="Set Power Mode" />
-        </SelectTrigger>
-        <SelectContent>
-          {supportedPowerModes.map((mode) => (
-            <SelectItem key={mode} value={mode}>
-              {POWER_MODE_LABELS[mode]}
-              {mode === currentMode ? CURRENT : ""}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {withPct ? (
-        <Select
-          value={NO_VALUE}
-          disabled={disabled}
-          onValueChange={(value) => setPending({ kind: "pct", pct: Number(value) })}
-        >
-          <SelectTrigger
-            aria-label={`Set power percentage of ${targetName}`}
-            aria-describedby={describedBy}
-          >
-            <SelectValue placeholder="Set Power %" />
-          </SelectTrigger>
-          <SelectContent>
-            {POWER_PCT_OPTIONS.map((pct) => (
-              <SelectItem key={pct} value={String(pct)}>
-                {formatPercent(pct)}
-                {pct === currentPct ? CURRENT : ""}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : null}
-      {commandsOff ? (
-        <span id={hintId} className="op-centre-lite-visually-hidden">
-          {COMMANDS_OFF_MESSAGE}
-        </span>
-      ) : null}
-      <ConfirmPowerDialog
-        choice={pending}
-        targetName={targetName}
-        targetKind={
-          "containerId" in target ? POWER_TARGET_KINDS.CONTAINER : POWER_TARGET_KINDS.MINERS
-        }
-        onConfirm={confirm}
-        onCancel={() => setPending(undefined)}
-      />
-    </div>
+    <DevkitPowerCommandControls
+      className={className}
+      targetName={targetName}
+      target={toPowerTarget(target)}
+      supportedPowerModes={supportedPowerModes}
+      currentMode={currentMode}
+      currentPct={currentPct}
+      withPct={withPct}
+      commandsEnabled={config?.commandsEnabled}
+      // The devkit hands `send` the target the confirmation named, but it
+      // describes a container without saying which one, so this app's own
+      // target goes through instead.
+      command={{ sending: command.sending, send: (choice) => command.send(choice, target) }}
+    />
   );
 };

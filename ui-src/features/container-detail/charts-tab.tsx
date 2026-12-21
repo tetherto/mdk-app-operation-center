@@ -1,3 +1,4 @@
+import type { Miner } from "../../api/contract";
 import {
   DateRangePicker,
   Select,
@@ -8,14 +9,14 @@ import {
 } from "@tetherto/mdk-react-devkit";
 
 import { HistoryChartCard } from "../history/history-chart-card";
-import type { LayoutView } from "./layout-shape";
+import type { LayoutView } from "@tetherto/mdk-react-devkit";
 import { useContainerCharts } from "./use-container-charts";
 
 // Radix Select items cannot have an empty value, so "every rack" has its own.
 const ALL_RACKS = "all";
 const RANGE_FORMAT = "dd/MM/yy";
 
-type ChartsTabProps = { layout: LayoutView };
+type ChartsTabProps = { layout: LayoutView<Miner> };
 
 /**
  * The container's hash rate against nominal and its power consumption over
@@ -51,7 +52,7 @@ export const ChartsTab = ({ layout }: ChartsTabProps) => {
         </Select>
       </div>
       <HistoryChartCard title="Hash Rate" {...charts.hashrate} />
-      <HistoryChartCard title="Power Consumption" {...charts.power} fill />
+      <HistoryChartCard title="Power Consumption" {...charts.power} beginAtZero />
     </div>
   );
 };

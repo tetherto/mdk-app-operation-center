@@ -1,6 +1,13 @@
 # The app alone, on its in-memory site (`mock: true`): no workers, no devices.
 # For UI work. `npm run dev:stack:mock` boots it on the same ports as dev/mdk.yaml,
 # so the dashboard from `npm run dev:dashboard` works against either.
+#
+# The mock builds its own site and ignores any `layout` set here, including a
+# `siteMeterDeviceId`: it meters every container and never the site, so Site
+# Efficiency always shows the container meters' sum and never a site meter.
+# To work on the site-meter paths, use the full stack: `dev/mdk.yaml` maps a
+# site meter (`meter-site`), and stopping that one device shows the no-reading
+# state.
 apiVersion: mdk/v1
 kind: Stack
 metadata:

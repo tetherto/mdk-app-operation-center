@@ -1,11 +1,20 @@
-import { DataTable, type DataTableColumnDef } from "@tetherto/mdk-react-devkit";
+import {
+  DataTable,
+  type DataTableColumnDef,
+  DISPLAY_FRACTION_DIGITS,
+  FALLBACK,
+  formatFixed,
+} from "@tetherto/mdk-react-devkit";
 
-import { DISPLAY_FRACTION_DIGITS, formatFixed } from "../../lib/units";
 import { type BreakdownRow, type BreakdownSlice, SITE_TOTAL_ROW_ID } from "./site-efficiency-shape";
 
 const DIGITS = DISPLAY_FRACTION_DIGITS.BREAKDOWN;
 
 const formatShare = (pct: number): string => `${formatFixed(pct, DIGITS)}%`;
+
+/** A row's number, or "-" where there is no reading to show (a silent site meter). */
+const formatCell = (value: number | undefined, format: (value: number) => string): string =>
+  value === undefined ? FALLBACK : format(value);
 
 // DataTable sets each column's width to its `size` (150px by default); a small
 // size lets the columns share the width. The rows follow the bar's order, so
@@ -36,13 +45,13 @@ const COLUMNS: DataTableColumnDef<BreakdownRow>[] = [
     accessorKey: "powerKw",
     header: "Consumption (kW)",
     ...NUMBER_COLUMN,
-    cell: ({ row }) => formatFixed(row.original.powerKw, DIGITS),
+    cell: ({ row }) => formatCell(row.original.powerKw, (kw) => formatFixed(kw, DIGITS)),
   },
   {
     accessorKey: "sharePct",
     header: "% of total",
     ...NUMBER_COLUMN,
-    cell: ({ row }) => formatShare(row.original.sharePct),
+    cell: ({ row }) => formatCell(row.original.sharePct, formatShare),
   },
 ];
 

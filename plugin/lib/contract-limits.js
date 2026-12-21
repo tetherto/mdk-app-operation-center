@@ -12,4 +12,15 @@ module.exports = {
   MINERS_MAX_PAGE_SIZE: 200,
   POWER_MODES: ["sleep", "low", "normal", "high"],
   MINER_STATUSES: ["offline", "error", "sleep", "low", "normal", "high"],
+  MINER_SORT_FIELDS: [
+    "position",
+    "serial",
+    "ip",
+    "container",
+    "status",
+    "efficiency",
+    "hashrate",
+    "power",
+  ],
+  SORT_DIRECTIONS: ["asc", "desc"],
 };

@@ -1,6 +1,4 @@
-import { Pagination, Typography } from "@tetherto/mdk-react-devkit";
-
-import { formatFixed } from "../../lib/units";
+import { formatFixed, Pagination, Typography } from "@tetherto/mdk-react-devkit";
 
 type ExplorerTableFooterProps = {
   page: number;
@@ -25,7 +23,7 @@ export const ExplorerTableFooter = ({
 
   return (
     <div className="op-centre-lite-explorer__footer">
-      <Typography variant="secondary" size="sm">
+      <Typography variant="secondary" size="sm" className="op-centre-lite-explorer__total">
         Showing {formatFixed(first, 0)}-{formatFixed(last, 0)} of {formatFixed(total, 0)}
       </Typography>
       <Pagination
