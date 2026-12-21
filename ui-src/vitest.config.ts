@@ -7,6 +7,8 @@ export default defineConfig({
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["node_modules/**"],
     environment: "node",
+    // jsdom stubs and cleanup for the files that opt into `@vitest-environment jsdom`.
+    setupFiles: ["test-utils/dom.ts"],
     // The published @tetherto/mdk-* builds import without file extensions
     // (`export * from './apps'`), which Node's ESM loader refuses; inlining
     // them lets Vite resolve those imports instead.
